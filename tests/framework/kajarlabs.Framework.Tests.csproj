@@ -10,6 +10,9 @@
     <EmbeddedResource Include="Graphics\Decoding\Fixtures\*">
       <LogicalName>kajarlabs.Framework.Tests.Graphics.Decoding.Fixtures.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Text\Fixtures\*">
+      <LogicalName>kajarlabs.Framework.Tests.Text.Fixtures.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="IO\Resources\Fixtures\UI\button.hover.txt" />
     <EmbeddedResource Include="IO\Resources\Fixtures\hero-upper.txt">
       <LogicalName>kajarlabs.Framework.Tests.IO.Resources.Fixtures.Collision.Hero.txt</LogicalName>
