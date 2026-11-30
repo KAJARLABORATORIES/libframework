@@ -14,6 +14,7 @@ using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Platform;
 using kajarlabs.Framework.Scene;
 using kajarlabs.Framework.Scene.Transforms;
+using kajarlabs.Framework.Text;
 using kajarlabs.Framework.Threading;
 using kajarlabs.Framework.Timing;
 using Microsoft.Extensions.Logging;
@@ -535,6 +536,59 @@ using (var phase5Host = new HeadlessGameHost())
     }
 
     Console.WriteLine("kajarlabs.Framework Phase 7 resources and TextureCache verified under NativeAOT.");
+}
+
+{
+    if (RuntimeHelpers.IsReferenceOrContainsReferences<FontMetrics>()
+        || RuntimeHelpers.IsReferenceOrContainsReferences<GlyphMetrics>())
+    {
+        throw new InvalidOperationException("FontMetrics and GlyphMetrics must remain unmanaged-compatible under NativeAOT.");
+    }
+
+    var defaultFont = FontUsage.DEFAULT;
+    var boldFont = defaultFont.With(size: 24f, weight: "Bold", italic: true);
+
+    if (defaultFont != default
+        || boldFont != new FontUsage("inter", 24f, "bold", italic: true))
+    {
+        throw new InvalidOperationException("FontUsage equality or With() check failed under NativeAOT.");
+    }
+
+    using var embeddedTex = new AssemblyResourceProvider(
+        typeof(SmokeGame).Assembly,
+        "kajarlabs.Framework.Samples.AotSmoke.Resources.Textures");
+    var smokePng = embeddedTex.GetBytes("smoke-rgba.png")
+        ?? throw new InvalidOperationException("Missing embedded smoke-rgba.png fixture in aot-smoke.");
+
+    const string smoke_msdf_json = """
+    {
+      "atlas": { "type": "msdf", "distanceRange": 4, "width": 2, "height": 2, "yOrigin": "bottom" },
+      "metrics": { "emSize": 1, "lineHeight": 1.2, "ascender": 0.9, "descender": -0.25 },
+      "glyphs": [
+        { "index": 0, "advance": 0.5, "planeBounds": { "left": 0, "bottom": 0, "right": 0.5, "top": 0.7 }, "atlasBounds": { "left": 0, "bottom": 0, "right": 1, "top": 1 } },
+        { "unicode": 32, "advance": 0.25 },
+        { "unicode": 65, "advance": 0.65, "planeBounds": { "left": 0.02, "bottom": 0, "right": 0.62, "top": 0.72 }, "atlasBounds": { "left": 0, "bottom": 1, "right": 1, "top": 2 } },
+        { "unicode": 86, "advance": 0.65, "planeBounds": { "left": 0.02, "bottom": 0, "right": 0.62, "top": 0.72 }, "atlasBounds": { "left": 1, "bottom": 1, "right": 2, "top": 2 } },
+        { "unicode": 128512, "advance": 1.0, "planeBounds": { "left": 0, "bottom": -0.1, "right": 1.0, "top": 0.8 }, "atlasBounds": { "left": 1, "bottom": 0, "right": 2, "top": 1 } }
+      ],
+      "kerning": [
+        { "unicode1": 65, "unicode2": 86, "advance": -0.05 }
+      ]
+    }
+    """;
+
+    using var msdfResources = new MemoryResourceProvider();
+    msdfResources.Add("smoke-msdf.json", Encoding.UTF8.GetBytes(smoke_msdf_json));
+    msdfResources.Add("smoke-msdf.png", smokePng);
+
+    using var phase8Host = new HeadlessGameHost();
+    using var phase8Game = new Phase8MsdfSmokeGame(msdfResources);
+    phase8Host.RunFrames(phase8Game, 3);
+
+    if (!phase8Game.Verified || phase8Host.Renderer.LastFrameQuadCount < 1)
+        throw new InvalidOperationException("Phase 8 core text types and MsdfFontAtlas check failed under NativeAOT.");
+
+    Console.WriteLine("kajarlabs.Framework Phase 8 core text types and MsdfFontAtlas verified under NativeAOT.");
 }
 
 Console.WriteLine("kajarlabs.Framework GameHost verified under NativeAOT.");
@@ -1532,4 +1586,73 @@ internal sealed partial class Phase7AsyncTextureSprite : Sprite
     }
 
     protected override void Load() => Texture = textures.GetAsync(textureName).GetAwaiter().GetResult();
+}
+
+internal sealed class Phase8MsdfSmokeGame : Game
+{
+    private readonly IResourceProvider msdfResources;
+    private MsdfFontAtlas? atlas;
+    private ResolvedGlyph glyphA;
+    private int draws;
+
+    public Phase8MsdfSmokeGame(IResourceProvider msdfResources)
+    {
+        this.msdfResources = msdfResources;
+    }
+
+    public bool Verified { get; private set; }
+
+    protected override void Load()
+    {
+        atlas = MsdfFontAtlas.TryLoad(Renderer, msdfResources, "smoke-msdf");
+
+        if (atlas is null
+            || atlas.Kind != GlyphAtlasKind.Msdf
+            || !atlas.TryGetGlyph(new Rune('A'), 32f, out glyphA)
+            || glyphA.Texture is null
+            || !atlas.TryGetGlyph(new Rune(' '), 32f, out var glyphSpace)
+            || glyphSpace.Texture is not null
+            || !atlas.TryGetGlyph(new Rune(0x1F600), 32f, out _)
+            || !atlas.TryGetFallbackGlyph(32f, out _)
+            || MathF.Abs(atlas.GetKerning(new Rune('A'), new Rune('V')) - (-0.05f)) > 0.0001f)
+        {
+            throw new InvalidOperationException("MsdfFontAtlas sync load or lookup check failed under NativeAOT.");
+        }
+
+        using var asyncAtlas = MsdfFontAtlas.TryLoadAsync(Renderer, msdfResources, "smoke-msdf").GetAwaiter().GetResult();
+
+        if (asyncAtlas is null || asyncAtlas.GlyphCount != atlas.GlyphCount)
+            throw new InvalidOperationException("MsdfFontAtlas async load check failed under NativeAOT.");
+
+        Verified = true;
+    }
+
+    protected override void Update()
+    {
+        if (!SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 2, TimeSpan.FromSeconds(5)))
+            throw new TimeoutException("DrawThread did not render Phase 8 MSDF smoke quad within timeout.");
+    }
+
+    protected override void Draw()
+    {
+        if (glyphA.Texture is not null)
+        {
+            var msdfParams = glyphA.MsdfParameters;
+            Renderer.DrawMsdfQuad(
+                glyphA.Texture,
+                new RectangleF(10f, 10f, 32f, 32f),
+                glyphA.Metrics.TextureCoords,
+                Color4.WHITE,
+                in msdfParams);
+            Interlocked.Increment(ref draws);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            atlas?.Dispose();
+
+        base.Dispose(disposing);
+    }
 }

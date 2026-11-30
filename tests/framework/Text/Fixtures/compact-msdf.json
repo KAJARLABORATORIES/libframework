@@ -1,0 +1,138 @@
+{
+  "atlas": {
+    "type": "msdf",
+    "distanceRange": 4,
+    "distanceRangeMiddle": 0,
+    "size": 32,
+    "width": 64,
+    "height": 64,
+    "yOrigin": "bottom"
+  },
+  "metrics": {
+    "emSize": 1,
+    "lineHeight": 1.2,
+    "ascender": 0.95,
+    "descender": -0.25,
+    "underlineY": -0.1,
+    "underlineThickness": 0.05
+  },
+  "glyphs": [
+    {
+      "index": 0,
+      "advance": 0.6,
+      "planeBounds": {
+        "left": 0.05,
+        "bottom": 0.0,
+        "right": 0.55,
+        "top": 0.7
+      },
+      "atlasBounds": {
+        "left": 2.0,
+        "bottom": 34.0,
+        "right": 18.0,
+        "top": 62.0
+      }
+    },
+    {
+      "unicode": 32,
+      "advance": 0.25
+    },
+    {
+      "unicode": 33,
+      "advance": 0.3,
+      "planeBounds": {
+        "left": 0.08,
+        "bottom": 0.0,
+        "right": 0.22,
+        "top": 0.75
+      },
+      "atlasBounds": {
+        "left": 20.0,
+        "bottom": 34.0,
+        "right": 30.0,
+        "top": 62.0
+      }
+    },
+    {
+      "unicode": 65,
+      "advance": 0.666,
+      "planeBounds": {
+        "left": 0.02,
+        "bottom": 0.0,
+        "right": 0.64,
+        "top": 0.72
+      },
+      "atlasBounds": {
+        "left": 2.0,
+        "bottom": 2.0,
+        "right": 26.0,
+        "top": 30.0
+      }
+    },
+    {
+      "unicode": 86,
+      "advance": 0.666,
+      "planeBounds": {
+        "left": 0.02,
+        "bottom": 0.0,
+        "right": 0.64,
+        "top": 0.72
+      },
+      "atlasBounds": {
+        "left": 28.0,
+        "bottom": 2.0,
+        "right": 52.0,
+        "top": 30.0
+      }
+    },
+    {
+      "unicode": 103,
+      "advance": 0.55,
+      "planeBounds": {
+        "left": 0.03,
+        "bottom": -0.22,
+        "right": 0.52,
+        "top": 0.52
+      },
+      "atlasBounds": {
+        "left": 32.0,
+        "bottom": 34.0,
+        "right": 50.0,
+        "top": 62.0
+      }
+    },
+    {
+      "unicode": 128512,
+      "advance": 1.0,
+      "planeBounds": {
+        "left": 0.05,
+        "bottom": -0.1,
+        "right": 0.95,
+        "top": 0.8
+      },
+      "atlasBounds": {
+        "left": 52.0,
+        "bottom": 34.0,
+        "right": 62.0,
+        "top": 62.0
+      }
+    }
+  ],
+  "kerning": [
+    {
+      "unicode1": 65,
+      "unicode2": 86,
+      "advance": -0.05
+    },
+    {
+      "unicode1": 86,
+      "unicode2": 65,
+      "advance": -0.04
+    },
+    {
+      "unicode1": 65,
+      "unicode2": 65,
+      "advance": 0.0
+    }
+  ]
+}
