@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\Textures\*" />
+    <EmbeddedResource Include="Resources\Fonts\*" />
   </ItemGroup>
 </Project>

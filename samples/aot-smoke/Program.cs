@@ -589,6 +589,19 @@ using (var phase5Host = new HeadlessGameHost())
         throw new InvalidOperationException("Phase 8 core text types and MsdfFontAtlas check failed under NativeAOT.");
 
     Console.WriteLine("kajarlabs.Framework Phase 8 core text types and MsdfFontAtlas verified under NativeAOT.");
+
+    using var embeddedFonts = new AssemblyResourceProvider(
+        typeof(SmokeGame).Assembly,
+        "kajarlabs.Framework.Samples.AotSmoke.Resources.Fonts");
+
+    using var phase8RasterHost = new HeadlessGameHost();
+    using var phase8RasterGame = new Phase8RasterizedFontSmokeGame(embeddedFonts);
+    phase8RasterHost.RunFrames(phase8RasterGame, 3);
+
+    if (!phase8RasterGame.Verified || phase8RasterHost.Renderer.LastFrameQuadCount < 1)
+        throw new InvalidOperationException("Phase 8 TextureAtlas and RasterizedFontAtlas check failed under NativeAOT.");
+
+    Console.WriteLine("kajarlabs.Framework Phase 8 TextureAtlas and RasterizedFontAtlas verified under NativeAOT.");
 }
 
 Console.WriteLine("kajarlabs.Framework GameHost verified under NativeAOT.");
@@ -1652,6 +1665,89 @@ internal sealed class Phase8MsdfSmokeGame : Game
     {
         if (disposing)
             atlas?.Dispose();
+
+        base.Dispose(disposing);
+    }
+}
+
+internal sealed class Phase8RasterizedFontSmokeGame : Game
+{
+    private readonly IResourceProvider fontResources;
+    private RasterizedFontAtlas? fontAtlas;
+    private ResolvedGlyph glyphA;
+    private int draws;
+
+    public Phase8RasterizedFontSmokeGame(IResourceProvider fontResources)
+    {
+        this.fontResources = fontResources;
+    }
+
+    public bool Verified { get; private set; }
+
+    protected override void Load()
+    {
+        using (var rawAtlas = new TextureAtlas(Renderer, pageWidth: 20, pageHeight: 20, padding: 1))
+        {
+            var pixelBlock = new byte[8 * 8 * 4];
+            Array.Fill(pixelBlock, (byte)255);
+
+            for (var i = 0; i < 5; i++)
+            {
+                if (!rawAtlas.TryAdd(8, 8, pixelBlock, out _))
+                    throw new InvalidOperationException("TextureAtlas multi-page packing failed under NativeAOT.");
+            }
+
+            if (rawAtlas.PageCount != 2 || rawAtlas.RegionCount != 5)
+                throw new InvalidOperationException("TextureAtlas page growth count check failed under NativeAOT.");
+        }
+
+        fontAtlas = RasterizedFontAtlas.TryLoad(Renderer, fontResources, "smoke-test", pageWidth: 64, pageHeight: 64, padding: 1);
+
+        if (fontAtlas is null
+            || fontAtlas.Kind != GlyphAtlasKind.Rasterized
+            || !fontAtlas.TryGetGlyph(new Rune('A'), 24f, out glyphA)
+            || glyphA.Texture is null
+            || !fontAtlas.TryGetGlyph(new Rune(' '), 24f, out var glyphSpace)
+            || glyphSpace.Texture is not null
+            || !fontAtlas.TryGetGlyph(new Rune(0x1F600), 24f, out _)
+            || !fontAtlas.TryGetFallbackGlyph(24f, out _)
+            || fontAtlas.TryGetGlyph(new Rune('Z'), 24f, out _)
+            || MathF.Abs(fontAtlas.GetKerning(new Rune('A'), new Rune('V')) - (-0.06f)) > 0.0001f)
+        {
+            throw new InvalidOperationException("RasterizedFontAtlas sync load or lookup check failed under NativeAOT.");
+        }
+
+        using var asyncAtlas = RasterizedFontAtlas.TryLoadAsync(Renderer, fontResources, "smoke-test").GetAwaiter().GetResult();
+
+        if (asyncAtlas is null || !asyncAtlas.TryGetGlyph(new Rune('g'), 32f, out _))
+            throw new InvalidOperationException("RasterizedFontAtlas async load check failed under NativeAOT.");
+
+        Verified = true;
+    }
+
+    protected override void Update()
+    {
+        if (!SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 2, TimeSpan.FromSeconds(5)))
+            throw new TimeoutException("DrawThread did not render Phase 8 rasterized glyph smoke quad within timeout.");
+    }
+
+    protected override void Draw()
+    {
+        if (glyphA.Texture is not null)
+        {
+            Renderer.DrawQuad(
+                glyphA.Texture,
+                new RectangleF(10f, 10f, 24f, 24f),
+                glyphA.Metrics.TextureCoords,
+                Color4.WHITE);
+            Interlocked.Increment(ref draws);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            fontAtlas?.Dispose();
 
         base.Dispose(disposing);
     }

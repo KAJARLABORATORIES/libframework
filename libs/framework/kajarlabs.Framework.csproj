@@ -26,5 +26,6 @@
     <PackageReference Include="SDL3-CS.Linux" />
     <PackageReference Include="SDL3-CS.MacOS" />
     <PackageReference Include="StbImageNext" />
+    <PackageReference Include="StbTrueTypeNext" />
   </ItemGroup>
 </Project>
