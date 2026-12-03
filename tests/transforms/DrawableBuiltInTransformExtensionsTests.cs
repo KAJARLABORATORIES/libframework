@@ -199,6 +199,43 @@ public sealed class DrawableBuiltInTransformExtensionsTests
         Assert.Equal(60.0, customBindable.Value.Value, precision: 10);
     }
 
+    [Fact]
+    public void SpriteTextSupportsBuiltInTransformsWithoutInvalidatingLayout()
+    {
+        var manualClock = new TestManualClock(initialTime: 0);
+        var clock = new FramedClock(manualClock);
+        using var label = new SpriteText
+        {
+            Clock = clock,
+            Text = "Animated Text",
+            Position = Vector2.Zero,
+            Alpha = 1f,
+            Rotation = 0f,
+            Scale = Vector2.One,
+        };
+
+        label.MoveTo(new Vector2(100f, 50f), 200.0)
+             .FadeTo(0.25f, 200.0)
+             .RotateTo(90f, 200.0)
+             .ScaleTo(new Vector2(2f, 2f), 200.0);
+
+        manualClock.Seek(100.0);
+        label.UpdateSubTree();
+
+        Assert.Equal(new Vector2(50f, 25f), label.Position);
+        Assert.Equal(0.625f, label.Alpha, precision: 3);
+        Assert.Equal(45f, label.Rotation, precision: 3);
+        Assert.Equal(new Vector2(1.5f, 1.5f), label.Scale);
+
+        manualClock.Seek(200.0);
+        label.UpdateSubTree();
+
+        Assert.Equal(new Vector2(100f, 50f), label.Position);
+        Assert.Equal(0.25f, label.Alpha, precision: 3);
+        Assert.Equal(90f, label.Rotation, precision: 3);
+        Assert.Equal(new Vector2(2f, 2f), label.Scale);
+    }
+
     private sealed class TypedPanel : Container
     {
         public bool Completed { get; set; }

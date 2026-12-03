@@ -801,6 +801,8 @@ public sealed class DependencyInjectionGenerator : IIncrementalGenerator
             });
 
             appendIndent(sb, indent);
+            sb.AppendLine("/// <inheritdoc />");
+            appendIndent(sb, indent);
             sb.AppendLine("protected override void CacheDependencies(global::kajarlabs.Framework.DependencyInjection.DependencyCollection dependencies)");
             appendIndent(sb, indent);
             sb.AppendLine("{");
@@ -882,6 +884,8 @@ public sealed class DependencyInjectionGenerator : IIncrementalGenerator
                 return c != 0 ? c : string.CompareOrdinal(a.MemberName, b.MemberName);
             });
 
+            appendIndent(sb, indent);
+            sb.AppendLine("/// <inheritdoc />");
             appendIndent(sb, indent);
             sb.AppendLine("protected override void ResolveDependencies(global::kajarlabs.Framework.DependencyInjection.IReadOnlyDependencyCollection dependencies)");
             appendIndent(sb, indent);
