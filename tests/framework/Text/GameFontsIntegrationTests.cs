@@ -10,6 +10,7 @@ using kajarlabs.Framework.Text;
 
 namespace kajarlabs.Framework.Tests.Text;
 
+[Collection("SDL")]
 public sealed partial class GameFontsIntegrationTests : IDisposable
 {
     private const string text_fixtures_prefix = "kajarlabs.Framework.Tests.Text.Fixtures";
@@ -136,16 +137,16 @@ public sealed partial class GameFontsIntegrationTests : IDisposable
 
         protected override void Update()
         {
-            if (asyncLoadTask is { IsCompleted: true }
-                && AsyncChild.LoadState == LoadState.Loaded
-                && Volatile.Read(ref draws) >= 1)
+            if (asyncLoadTask is { IsCompleted: true } && AsyncChild.LoadState == LoadState.Loaded)
             {
+                if (Volatile.Read(ref draws) < 1)
+                    SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 1, TimeSpan.FromSeconds(5));
+
                 Exit();
                 return;
             }
 
-            if (asyncLoadTask is { IsCompleted: false })
-                Thread.Sleep(1);
+            Thread.Sleep(1);
         }
 
         protected override void Draw()
