@@ -611,6 +611,19 @@ using (var phase5Host = new HeadlessGameHost())
         throw new InvalidOperationException("Phase 8 FontCache, built-in Inter family, and Game.Fonts DI check failed under NativeAOT.");
 
     Console.WriteLine("kajarlabs.Framework Phase 8 FontCache, built-in Inter, and Game.Fonts DI verified under NativeAOT.");
+
+    using var phase8SpriteTextHost = new HeadlessGameHost();
+    using var phase8SpriteTextGame = new Phase8SpriteTextSmokeGame();
+    phase8SpriteTextHost.RunFrames(phase8SpriteTextGame, 5);
+
+    if (!phase8SpriteTextGame.Verified
+        || phase8SpriteTextHost.Renderer.LastFrameDrawCallCount != 1
+        || phase8SpriteTextHost.Renderer.LastFrameQuadCount < 10)
+    {
+        throw new InvalidOperationException("Phase 8 TextBuilder and SpriteText check failed under NativeAOT.");
+    }
+
+    Console.WriteLine("kajarlabs.Framework Phase 8 TextBuilder and SpriteText verified under NativeAOT.");
 }
 
 Console.WriteLine("kajarlabs.Framework GameHost verified under NativeAOT.");
@@ -1864,4 +1877,78 @@ internal sealed partial class Phase8FontDiDrawable : Drawable
     protected override void Load()
         => Verified = ResolvedStore.TryGetGlyph(new FontUsage("Inter", 18f, "SemiBold"), new Rune('é'), out var g)
             && g.Texture is not null;
+}
+
+internal sealed class Phase8SpriteTextSmokeGame : Game
+{
+    private int updates;
+    private int draws;
+
+    public bool Verified { get; private set; }
+
+    protected override void Load()
+    {
+        var builder = new TextBuilder(Fonts)
+        {
+            Font = FontUsage.DEFAULT.With(size: 20f),
+            AllowMultiline = true,
+            MaxWidth = 90f,
+            Alignment = TextAlignment.Centre,
+        };
+        builder.Build("Hello NativeAOT World");
+
+        var truncatingBuilder = new TextBuilder(Fonts)
+        {
+            Font = FontUsage.DEFAULT.With(size: 20f),
+            Truncate = true,
+            MaxWidth = 60f,
+        };
+        truncatingBuilder.Build("Long Truncated Text");
+
+        var label = new SpriteText
+        {
+            Text = "AOT SpriteText",
+            Font = FontUsage.DEFAULT.With(size: 24f),
+            Shadow = true,
+            ShadowOffset = new Vector2(1f, 2f),
+        };
+        label.FadeTo(0.8f, 100.0);
+
+        var wrapper = new Container
+        {
+            Anchor = Anchor.Centre,
+            Origin = Anchor.Centre,
+            AutoSizeAxes = Axes.Both,
+            Padding = MarginPadding.All(8f),
+        };
+        wrapper.Add(label);
+        Root.Add(wrapper);
+
+        if (builder.LineCount < 2
+            || builder.Glyphs.Length == 0
+            || !truncatingBuilder.IsTruncated
+            || truncatingBuilder.Bounds.X > 60f
+            || label.DrawSize != label.TextBounds
+            || label.DrawSize.X <= 0f
+            || wrapper.DrawSize != label.DrawSize + new Vector2(16f, 16f))
+        {
+            throw new InvalidOperationException("Phase 8 TextBuilder or SpriteText layout/auto-size check failed under NativeAOT.");
+        }
+
+        Verified = true;
+    }
+
+    protected override void Update()
+    {
+        base.Update();
+
+        if (++updates >= 2 && !SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 2, TimeSpan.FromSeconds(5)))
+            throw new TimeoutException("DrawThread did not render Phase 8 SpriteText smoke quads within timeout.");
+    }
+
+    protected override void Draw()
+    {
+        base.Draw();
+        Interlocked.Increment(ref draws);
+    }
 }
