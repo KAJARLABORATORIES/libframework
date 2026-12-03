@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>A lean, extensible game framework for .NET.</Description>
+    <PackageLicenseExpression>MIT AND OFL-1.1</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="kajarlabs.Framework.Tests" />
@@ -8,6 +9,9 @@
   <ItemGroup>
     <EmbeddedResource Include="Resources\Shaders\Compiled\*">
       <LogicalName>kajarlabs.Framework.Resources.Shaders.Compiled.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\Fonts\Inter\*">
+      <LogicalName>kajarlabs.Framework.Resources.Fonts.Inter.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
@@ -19,6 +23,9 @@
           Pack="true"
           PackagePath="analyzers/dotnet/cs"
           Visible="false" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md"
+          Pack="true"
+          PackagePath="" />
   </ItemGroup>
   <ItemGroup Label="Package References">
     <PackageReference Include="SDL3-CS" />

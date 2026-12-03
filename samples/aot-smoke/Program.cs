@@ -602,6 +602,15 @@ using (var phase5Host = new HeadlessGameHost())
         throw new InvalidOperationException("Phase 8 TextureAtlas and RasterizedFontAtlas check failed under NativeAOT.");
 
     Console.WriteLine("kajarlabs.Framework Phase 8 TextureAtlas and RasterizedFontAtlas verified under NativeAOT.");
+
+    using var phase8FontCacheHost = new HeadlessGameHost();
+    using var phase8FontCacheGame = new Phase8FontCacheSmokeGame(embeddedFonts);
+    phase8FontCacheHost.RunFrames(phase8FontCacheGame, 5);
+
+    if (!phase8FontCacheGame.Verified || phase8FontCacheHost.Renderer.LastFrameQuadCount < 2)
+        throw new InvalidOperationException("Phase 8 FontCache, built-in Inter family, and Game.Fonts DI check failed under NativeAOT.");
+
+    Console.WriteLine("kajarlabs.Framework Phase 8 FontCache, built-in Inter, and Game.Fonts DI verified under NativeAOT.");
 }
 
 Console.WriteLine("kajarlabs.Framework GameHost verified under NativeAOT.");
@@ -1751,4 +1760,108 @@ internal sealed class Phase8RasterizedFontSmokeGame : Game
 
         base.Dispose(disposing);
     }
+}
+
+internal sealed partial class Phase8FontCacheSmokeGame : Game
+{
+    private readonly Phase8FontDiDrawable child = new();
+    private ResolvedGlyph interGlyph;
+    private ResolvedGlyph fallbackEmojiGlyph;
+    private int draws;
+
+    public Phase8FontCacheSmokeGame(IResourceProvider extraFonts)
+    {
+        Resources.AddProvider(extraFonts, leaveOpen: true);
+    }
+
+    [Resolved]
+    private FontCache resolvedFonts { get; set; } = null!;
+
+    [Resolved]
+    private IFontStore resolvedStore { get; set; } = null!;
+
+    public bool Verified { get; private set; }
+
+    protected override void Load()
+    {
+        if (!ReferenceEquals(Fonts, resolvedFonts)
+            || !ReferenceEquals(Fonts, resolvedStore)
+            || Fonts.LoadedAtlasCount != 0)
+        {
+            throw new InvalidOperationException("Game.Fonts DI or lazy initialization check failed under NativeAOT.");
+        }
+
+        // Load custom TrueType font and wire it into the fallback chain behind built-in Inter.
+        _ = Fonts.LoadTrueType("SmokeEmoji", "smoke-test", pageWidth: 64, pageHeight: 64)
+            ?? throw new InvalidOperationException("FontCache.LoadTrueType failed under NativeAOT.");
+
+        Fonts.AddFallback("SmokeEmoji");
+
+        // Verify built-in Inter lazy materialization (Regular + Bold Italic + "Default" alias) and fallback chain.
+        var interRegular = Fonts.GetAtlas(FontUsage.DEFAULT);
+        var interAlias = Fonts.GetAtlas(new FontUsage("Default", 20f));
+        var interBoldItalic = Fonts.GetAtlas(new FontUsage("Inter", 24f, "Bold", italic: true));
+
+        if (interRegular is null
+            || !ReferenceEquals(interRegular, interAlias)
+            || interBoldItalic is null
+            || ReferenceEquals(interRegular, interBoldItalic)
+            || !Fonts.TryGetGlyph(FontUsage.DEFAULT, new Rune('A'), out interGlyph)
+            || interGlyph.Texture is null
+            || !Fonts.TryGetGlyph(FontUsage.DEFAULT, new Rune(0x1F600), out fallbackEmojiGlyph)
+            || fallbackEmojiGlyph.Texture is null
+            || fallbackEmojiGlyph.Kind != GlyphAtlasKind.Rasterized)
+        {
+            throw new InvalidOperationException("FontCache built-in Inter or fallback chain check failed under NativeAOT.");
+        }
+
+        // Caller Dispose on cached atlas and resolved glyph texture must be safe no-ops.
+        interRegular.Dispose();
+        interGlyph.Texture.Dispose();
+
+        Root.Add(child);
+
+        if (!ReferenceEquals(Fonts, child.ResolvedStore) || !child.Verified)
+            throw new InvalidOperationException("Drawable [Resolved] IFontStore injection failed under NativeAOT.");
+
+        Verified = true;
+    }
+
+    protected override void Update()
+    {
+        if (!SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 2, TimeSpan.FromSeconds(5)))
+            throw new TimeoutException("DrawThread did not render Phase 8 FontCache smoke quads within timeout.");
+    }
+
+    protected override void Draw()
+    {
+        if (interGlyph.Texture is not null && fallbackEmojiGlyph.Texture is not null)
+        {
+            var msdfParams = interGlyph.MsdfParameters;
+            Renderer.DrawMsdfQuad(
+                interGlyph.Texture,
+                new RectangleF(10f, 10f, 24f, 24f),
+                interGlyph.Metrics.TextureCoords,
+                Color4.WHITE,
+                in msdfParams);
+            Renderer.DrawQuad(
+                fallbackEmojiGlyph.Texture,
+                new RectangleF(40f, 10f, 24f, 24f),
+                fallbackEmojiGlyph.Metrics.TextureCoords,
+                Color4.WHITE);
+            Interlocked.Increment(ref draws);
+        }
+    }
+}
+
+internal sealed partial class Phase8FontDiDrawable : Drawable
+{
+    [Resolved]
+    public IFontStore ResolvedStore { get; private set; } = null!;
+
+    public bool Verified { get; private set; }
+
+    protected override void Load()
+        => Verified = ResolvedStore.TryGetGlyph(new FontUsage("Inter", 18f, "SemiBold"), new Rune('é'), out var g)
+            && g.Texture is not null;
 }

@@ -21,10 +21,10 @@ internal sealed class CachedTexture : ITexture, ITextureWrapper
     public int Height => Underlying.Height;
 
     public void SetData(ReadOnlySpan<byte> rgba8Pixels)
-        => throw new NotSupportedException("Cached textures owned by TextureCache cannot be mutated.");
+        => throw new NotSupportedException("Cached textures cannot be mutated.");
 
     public void SetData(RectangleI region, ReadOnlySpan<byte> rgba8Pixels)
-        => throw new NotSupportedException("Cached textures owned by TextureCache cannot be mutated.");
+        => throw new NotSupportedException("Cached textures cannot be mutated.");
 
     public void Dispose()
     {
