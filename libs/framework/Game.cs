@@ -7,6 +7,7 @@ using kajarlabs.Framework.IO;
 using kajarlabs.Framework.IO.Resources;
 using kajarlabs.Framework.Platform;
 using kajarlabs.Framework.Scene;
+using kajarlabs.Framework.Text;
 using kajarlabs.Framework.Threading;
 using Microsoft.Extensions.Logging;
 
@@ -22,6 +23,8 @@ public class Game : IDisposable
     private GameHost? host;
     private CompositeResourceProvider? textureResourceScope;
     private TextureCache? textures;
+    private CompositeResourceProvider? fontResourceScope;
+    private FontCache? fonts;
     private bool disposed;
 
     /// <summary>
@@ -93,6 +96,14 @@ public class Game : IDisposable
         => textures ?? throw new InvalidOperationException("Game textures are not initialized until the game is loaded by a GameHost.");
 
     /// <summary>
+    /// Gets the root <see cref="FontCache"/> initialized for this game before <see cref="Load"/>, probing the
+    /// <c>Fonts/</c> namespace first and falling back to the root of <see cref="Resources"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when accessed before the game is loaded by a host.</exception>
+    public FontCache Fonts
+        => fonts ?? throw new InvalidOperationException("Game fonts are not initialized until the game is loaded by a GameHost.");
+
+    /// <summary>
     /// Gets the root read-only dependency collection initialized for this game before <see cref="Load"/>,
     /// or <see cref="DependencyCollection.EMPTY"/> before initialization.
     /// </summary>
@@ -139,6 +150,15 @@ public class Game : IDisposable
                 textures = new TextureCache(Renderer, scopedTextureResources, LoggerFactory.CreateLogger<TextureCache>());
             }
 
+            if (fonts is null)
+            {
+                var scopedFontResources = new CompositeResourceProvider();
+                scopedFontResources.AddProvider(Resources, leaveOpen: true);
+                scopedFontResources.AddProvider(new NamespacedResourceProvider(Resources, "Fonts", leaveOpen: true), leaveOpen: false);
+                fontResourceScope = scopedFontResources;
+                fonts = new FontCache(Renderer, scopedFontResources, LoggerFactory.CreateLogger<FontCache>());
+            }
+
             var rootDependencies = new DependencyCollection();
             rootDependencies.Cache(this);
             rootDependencies.Cache(Host);
@@ -149,6 +169,8 @@ public class Game : IDisposable
             rootDependencies.Cache<IResourceProvider>(Resources);
             rootDependencies.Cache(Resources);
             rootDependencies.Cache(Textures);
+            rootDependencies.Cache<IFontStore>(Fonts);
+            rootDependencies.Cache(Fonts);
 
             if (Window is { } window)
                 rootDependencies.Cache(window);
@@ -256,6 +278,8 @@ public class Game : IDisposable
         disposed = true;
         Dependencies = DependencyCollection.EMPTY;
         InputManager.Dispose();
+        fonts?.Dispose();
+        fontResourceScope?.Dispose();
         textures?.Dispose();
         textureResourceScope?.Dispose();
         Resources.Dispose();
