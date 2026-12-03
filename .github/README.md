@@ -1,12 +1,12 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.png">
-    <img alt="kajar.framework" src="assets/logo-light.png" width="290">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/libframework_lockup_dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/libframework_lockup_light.svg">
+    <img alt="libframework by KAJAR LABS" src="assets/libframework_lockup_light.svg" width="480">
   </picture>
 </p>
 
-# kajar.framework
+# libframework
 
 [![Build status](https://github.com/KAJARLABORATORIES/libframework/actions/workflows/ci.yml/badge.svg?branch=develop&event=push)](https://github.com/KAJARLABORATORIES/libframework/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/KAJARLABORATORIES/libframework)](https://github.com/KAJARLABORATORIES/libframework/releases/latest)
@@ -15,11 +15,11 @@ A lean, extensible 2D game framework for .NET.
 
 ## Objectives
 
-`kajarlabs.Framework` is built around predictable low-allocation performance, first-class NativeAOT compatibility, and clean cross-platform abstractions on top of .NET and SDL3.
+`libframework` (`kajarlabs.Framework`) is built around predictable low-allocation performance, first-class NativeAOT compatibility, and clean cross-platform abstractions on top of .NET and SDL3.
 
 - **NativeAOT & trimming first** — libraries are `IsAotCompatible` with compile-time source generation (`[Cached]`/`[Resolved]` DI, `[LoggerMessage]`) instead of runtime reflection.
-- **Cross-platform SDL3 & GPU rendering** — windowing and hardware-accelerated rendering across Vulkan, Direct3D 12, and Metal behind a managed .NET API.
-- **Composable scene & testing** — hierarchical 2D scene graph (`Drawable`, `Container`, `Box`, `Sprite`), reactive bindables, unified input/key bindings, and deterministic headless testing via `HeadlessGameHost`.
+- **Cross-platform SDL3 & GPU rendering** — windowing and hardware-accelerated 2D rendering across Vulkan, Direct3D 12, and Metal behind a managed .NET API, with texture caching (`TextureCache`) and MSDF/raster text (`FontCache`, `SpriteText`).
+- **Composable scene, animations & testing** — hierarchical 2D scene graph (`Drawable`, `Container`, `Box`, `Sprite`), transform timelines (`kajarlabs.Framework.Scene.Transforms`), reactive bindables, unified input/key bindings, and deterministic headless testing via `HeadlessGameHost`.
 
 ## Requirements
 
@@ -54,4 +54,4 @@ If you're unsure of what you can help with, check out the [list of open issues](
 
 ## License
 
-This framework is licensed under the [MIT license](https://opensource.org/licenses/MIT). Please see [the license file](../COPYING) for more information.
+This framework is licensed under the [MIT license](https://opensource.org/licenses/MIT). Please see [the license file](../COPYING) and [third-party notices](../THIRD-PARTY-NOTICES.md) for more information.
