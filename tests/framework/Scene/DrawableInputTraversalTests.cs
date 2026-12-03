@@ -219,8 +219,9 @@ public sealed class DrawableInputTraversalTests
             HandleNonPositional = true,
         };
 
+        var ct = TestContext.Current.CancellationToken;
         using var loadingGate = new ManualResetEventSlim(false);
-        using var loadingStarted = new ManualResetEventSlim(false);
+        var loadingStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var loadingLeaf = new BlockingLoadDrawable(loadingStarted, loadingGate)
         {
             Size = new Vector2(200f, 200f),
@@ -228,22 +229,33 @@ public sealed class DrawableInputTraversalTests
 
         root.AddRange([hiddenContainer, alwaysPresentHidden, disposedLeaf, loadingLeaf]);
 
-        var loadTask = Task.Run(() => loadingLeaf.Load(DependencyCollection.EMPTY), TestContext.Current.CancellationToken);
-        Assert.True(loadingStarted.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-        Assert.Equal(LoadState.Loading, loadingLeaf.LoadState);
-
-        disposedLeaf.Dispose();
+        var loadTask = Task.Factory.StartNew(
+            () => loadingLeaf.Load(DependencyCollection.EMPTY),
+            ct,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
 
         var positional = new List<Drawable>();
-        root.BuildPositionalInputQueue(new Vector2(50f, 50f), positional);
-        Assert.Equal([alwaysPresentHidden], positional);
 
-        var nonPositional = new List<Drawable>();
-        root.BuildNonPositionalInputQueue(nonPositional);
-        Assert.Equal([alwaysPresentHidden], nonPositional);
+        try
+        {
+            await loadingStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Assert.Equal(LoadState.Loading, loadingLeaf.LoadState);
 
-        loadingGate.Set();
-        await loadTask;
+            disposedLeaf.Dispose();
+
+            root.BuildPositionalInputQueue(new Vector2(50f, 50f), positional);
+            Assert.Equal([alwaysPresentHidden], positional);
+
+            var nonPositional = new List<Drawable>();
+            root.BuildNonPositionalInputQueue(nonPositional);
+            Assert.Equal([alwaysPresentHidden], nonPositional);
+        }
+        finally
+        {
+            loadingGate.Set();
+            await loadTask;
+        }
 
         // Once Ready/Loaded, loadingLeaf becomes eligible.
         positional.Clear();
@@ -441,7 +453,7 @@ public sealed class DrawableInputTraversalTests
         }
     }
 
-    private sealed class BlockingLoadDrawable(ManualResetEventSlim started, ManualResetEventSlim release) : Drawable
+    private sealed class BlockingLoadDrawable(TaskCompletionSource started, ManualResetEventSlim release) : Drawable
     {
         public override bool HandlePositionalInput => true;
 
@@ -449,7 +461,7 @@ public sealed class DrawableInputTraversalTests
 
         protected override void Load()
         {
-            started.Set();
+            started.TrySetResult();
             release.Wait();
         }
     }
