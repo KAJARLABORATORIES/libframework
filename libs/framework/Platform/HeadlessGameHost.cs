@@ -1,4 +1,5 @@
 using System.Numerics;
+using kajarlabs.Framework.Audio;
 using kajarlabs.Framework.Graphics.Rendering;
 using kajarlabs.Framework.Input;
 
@@ -35,14 +36,16 @@ public class HeadlessGameHost : GameHost
         HostOptions? options,
         bool ownsUserDataPath,
         bool useRealTimeThrottling,
-        IPlatformBackend backend)
-        : base(options, backend, gpuBackend: null)
+        IPlatformBackend backend,
+        IAudioBackend? audioBackend = null)
+        : base(options, backend, gpuBackend: null, audioBackend)
     {
         ownedUserDataPath = ownsUserDataPath ? Options.UserDataPath : null;
 
         if (!useRealTimeThrottling)
         {
             Threads.Input.TargetFrequency = 0;
+            Threads.Audio.TargetFrequency = 0;
             Threads.Update.TargetFrequency = 0;
             Threads.Draw.TargetFrequency = 0;
         }
@@ -58,6 +61,9 @@ public class HeadlessGameHost : GameHost
 
     /// <inheritdoc />
     protected override bool ShouldRouteSdlLogs => false;
+
+    /// <inheritdoc />
+    protected override bool ShouldEnableAudio => false;
 
     /// <inheritdoc />
     protected override string? PreferredVideoDriver => "dummy";

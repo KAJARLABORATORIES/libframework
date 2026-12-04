@@ -1,4 +1,5 @@
 using System.Numerics;
+using kajarlabs.Framework.Audio;
 using kajarlabs.Framework.DependencyInjection;
 using kajarlabs.Framework.Graphics;
 using kajarlabs.Framework.Graphics.Rendering;
@@ -82,6 +83,11 @@ public class Game : IDisposable
     public IRenderer Renderer => Host.Renderer;
 
     /// <summary>
+    /// Gets the audio manager owned by the host.
+    /// </summary>
+    public AudioManager Audio => Host.Audio;
+
+    /// <summary>
     /// Gets the root <see cref="CompositeResourceProvider"/> for this game. Subclasses may register embedded or
     /// disk resource providers before or during <see cref="Load"/>.
     /// </summary>
@@ -163,6 +169,7 @@ public class Game : IDisposable
             rootDependencies.Cache(this);
             rootDependencies.Cache(Host);
             rootDependencies.Cache(Renderer);
+            rootDependencies.Cache(Audio);
             rootDependencies.Cache(Storage);
             rootDependencies.Cache(LoggerFactory);
             rootDependencies.Cache(InputManager);
