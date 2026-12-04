@@ -613,17 +613,17 @@ using (var phase5Host = new HeadlessGameHost())
     Console.WriteLine("kajarlabs.Framework Phase 8 FontCache, built-in Inter, and Game.Fonts DI verified under NativeAOT.");
 
     using var phase8SpriteTextHost = new HeadlessGameHost();
-    using var phase8SpriteTextGame = new Phase8SpriteTextSmokeGame();
+    using var phase8SpriteTextGame = new Phase8SpriteTextSmokeGame(embeddedFonts);
     phase8SpriteTextHost.RunFrames(phase8SpriteTextGame, 5);
 
     if (!phase8SpriteTextGame.Verified
-        || phase8SpriteTextHost.Renderer.LastFrameDrawCallCount != 1
-        || phase8SpriteTextHost.Renderer.LastFrameQuadCount < 10)
+        || phase8SpriteTextHost.Renderer.LastFrameDrawCallCount < 2
+        || phase8SpriteTextHost.Renderer.LastFrameQuadCount < 14)
     {
-        throw new InvalidOperationException("Phase 8 TextBuilder and SpriteText check failed under NativeAOT.");
+        throw new InvalidOperationException("Phase 8 TextBuilder and SpriteText (MSDF + Rasterized) check failed under NativeAOT.");
     }
 
-    Console.WriteLine("kajarlabs.Framework Phase 8 TextBuilder and SpriteText verified under NativeAOT.");
+    Console.WriteLine("kajarlabs.Framework Phase 8 TextBuilder and SpriteText (MSDF + Rasterized) verified under NativeAOT.");
 }
 
 Console.WriteLine("kajarlabs.Framework GameHost verified under NativeAOT.");
@@ -1882,12 +1882,19 @@ internal sealed partial class Phase8FontDiDrawable : Drawable
 internal sealed class Phase8SpriteTextSmokeGame : Game
 {
     private int updates;
-    private int draws;
+
+    public Phase8SpriteTextSmokeGame(IResourceProvider extraFonts)
+    {
+        Resources.AddProvider(extraFonts, leaveOpen: true);
+    }
 
     public bool Verified { get; private set; }
 
     protected override void Load()
     {
+        _ = Fonts.LoadTrueType("SmokeRaster", "smoke-test", pageWidth: 128, pageHeight: 128)
+            ?? throw new InvalidOperationException("FontCache.LoadTrueType failed in Phase8SpriteTextSmokeGame under NativeAOT.");
+
         var builder = new TextBuilder(Fonts)
         {
             Font = FontUsage.DEFAULT.With(size: 20f),
@@ -1905,14 +1912,23 @@ internal sealed class Phase8SpriteTextSmokeGame : Game
         };
         truncatingBuilder.Build("Long Truncated Text");
 
-        var label = new SpriteText
+        var fixedBuilder = new TextBuilder(Fonts)
+        {
+            Font = FontUsage.DEFAULT.With(size: 16f, fixedWidth: true),
+            UseFullGlyphHeight = false,
+        };
+        fixedBuilder.Build("0123456789");
+
+        var msdfLabel = new SpriteText
         {
             Text = "AOT SpriteText",
             Font = FontUsage.DEFAULT.With(size: 24f),
             Shadow = true,
             ShadowOffset = new Vector2(1f, 2f),
         };
-        label.FadeTo(0.8f, 100.0);
+        msdfLabel.FadeTo(0.8f, 100.0)
+                 .ScaleTo(new Vector2(1.1f, 1.1f), 100.0)
+                 .RotateTo(5f, 100.0);
 
         var wrapper = new Container
         {
@@ -1921,18 +1937,38 @@ internal sealed class Phase8SpriteTextSmokeGame : Game
             AutoSizeAxes = Axes.Both,
             Padding = MarginPadding.All(8f),
         };
-        wrapper.Add(label);
-        Root.Add(wrapper);
+        wrapper.Add(msdfLabel);
+
+        var maskedRasterHost = new Container
+        {
+            Position = new Vector2(10f, 10f),
+            Size = new Vector2(200f, 48f),
+            Masking = true,
+        };
+
+        var rasterLabel = new SpriteText
+        {
+            Text = "AVgg",
+            Font = new FontUsage("SmokeRaster", 22f),
+            Width = 180f,
+            TextAlignment = TextAlignment.Right,
+        };
+        maskedRasterHost.Add(rasterLabel);
+
+        Root.AddRange([wrapper, maskedRasterHost]);
 
         if (builder.LineCount < 2
             || builder.Glyphs.Length == 0
             || !truncatingBuilder.IsTruncated
             || truncatingBuilder.Bounds.X > 60f
-            || label.DrawSize != label.TextBounds
-            || label.DrawSize.X <= 0f
-            || wrapper.DrawSize != label.DrawSize + new Vector2(16f, 16f))
+            || fixedBuilder.Glyphs.Length != 10
+            || fixedBuilder.Bounds.Y <= 0f
+            || msdfLabel.DrawSize != msdfLabel.TextBounds
+            || msdfLabel.DrawSize.X <= 0f
+            || wrapper.DrawSize != msdfLabel.DrawSize + new Vector2(16f, 16f)
+            || rasterLabel.TextBounds.X <= 0f)
         {
-            throw new InvalidOperationException("Phase 8 TextBuilder or SpriteText layout/auto-size check failed under NativeAOT.");
+            throw new InvalidOperationException("Phase 8 TextBuilder or SpriteText (MSDF + Rasterized) layout/auto-size check failed under NativeAOT.");
         }
 
         Verified = true;
@@ -1942,13 +1978,7 @@ internal sealed class Phase8SpriteTextSmokeGame : Game
     {
         base.Update();
 
-        if (++updates >= 2 && !SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 2, TimeSpan.FromSeconds(5)))
+        if (++updates >= 2 && !SpinWait.SpinUntil(() => Renderer.LastFrameQuadCount > 0, TimeSpan.FromSeconds(5)))
             throw new TimeoutException("DrawThread did not render Phase 8 SpriteText smoke quads within timeout.");
-    }
-
-    protected override void Draw()
-    {
-        base.Draw();
-        Interlocked.Increment(ref draws);
     }
 }
