@@ -1,7 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>A lean, extensible game framework for .NET.</Description>
-    <PackageLicenseExpression>MIT AND OFL-1.1</PackageLicenseExpression>
+    <PackageLicenseExpression>MIT AND OFL-1.1 AND MIT-0</PackageLicenseExpression>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="kajarlabs.Framework.Tests" />
@@ -28,6 +29,7 @@
           PackagePath="" />
   </ItemGroup>
   <ItemGroup Label="Package References">
+    <PackageReference Include="kajarlabs.Framework.NativeLibraries.Audio" />
     <PackageReference Include="SDL3-CS" />
     <PackageReference Include="SDL3-CS.Windows" />
     <PackageReference Include="SDL3-CS.Linux" />
