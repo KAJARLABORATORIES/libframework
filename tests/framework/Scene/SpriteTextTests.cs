@@ -299,7 +299,6 @@ public sealed class SpriteTextTests
     private sealed class BuiltInInterSpriteTextGame : Game
     {
         private int updates;
-        private int draws;
 
         public Container Wrapper { get; private set; } = null!;
 
@@ -329,13 +328,7 @@ public sealed class SpriteTextTests
             base.Update();
 
             if (++updates >= 2)
-                Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 2, TimeSpan.FromSeconds(5)));
-        }
-
-        protected override void Draw()
-        {
-            base.Draw();
-            Interlocked.Increment(ref draws);
+                Assert.True(SpinWait.SpinUntil(() => Renderer.LastFrameQuadCount > 0, TimeSpan.FromSeconds(5)));
         }
     }
 
@@ -381,7 +374,6 @@ public sealed class SpriteTextTests
     private sealed class ShadowSpriteTextGame : Game
     {
         private int updates;
-        private int draws;
 
         public SpriteText Label { get; private set; } = null!;
 
@@ -404,20 +396,13 @@ public sealed class SpriteTextTests
             base.Update();
 
             if (++updates >= 2)
-                Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 2, TimeSpan.FromSeconds(5)));
-        }
-
-        protected override void Draw()
-        {
-            base.Draw();
-            Interlocked.Increment(ref draws);
+                Assert.True(SpinWait.SpinUntil(() => Renderer.LastFrameQuadCount > 0, TimeSpan.FromSeconds(5)));
         }
     }
 
     private sealed class RasterizedBatchSpriteTextGame : Game
     {
         private int updates;
-        private int draws;
 
         protected override void Load()
         {
@@ -438,13 +423,7 @@ public sealed class SpriteTextTests
             base.Update();
 
             if (++updates >= 2)
-                Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref draws) >= 2, TimeSpan.FromSeconds(5)));
-        }
-
-        protected override void Draw()
-        {
-            base.Draw();
-            Interlocked.Increment(ref draws);
+                Assert.True(SpinWait.SpinUntil(() => Renderer.LastFrameQuadCount > 0, TimeSpan.FromSeconds(5)));
         }
     }
 

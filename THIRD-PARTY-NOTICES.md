@@ -72,7 +72,9 @@ SOFTWARE.
 
 ## Inter
 
-- **Assets:** Embedded MSDF font atlases under `libs/framework/Resources/Fonts/Inter/` (derived from Inter v4.1)
+- **Assets:**
+  - Embedded MSDF font atlases under `libs/framework/Resources/Fonts/Inter/` (derived from Inter v4.1)
+  - Sample TrueType font `samples/text-rendering/Assets/Fonts/Inter-Regular.ttf` (Inter v4.1)
 - **Project URL:** https://github.com/rsms/inter
 - **License:** SIL Open Font License, Version 1.1
 
