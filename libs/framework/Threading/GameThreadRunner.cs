@@ -2,11 +2,11 @@ namespace kajarlabs.Framework.Threading;
 
 /// <summary>
 /// Coordinates deterministic startup and shutdown ordering for the <see cref="InputThread"/>,
-/// <see cref="UpdateThread"/>, and <see cref="DrawThread"/> trio.
+/// <see cref="AudioThread"/>, <see cref="UpdateThread"/>, and <see cref="DrawThread"/> threads.
 /// </summary>
 /// <remarks>
-/// Startup order: <see cref="Input"/> → <see cref="Update"/> → <see cref="Draw"/>.
-/// Shutdown order: <see cref="Draw"/> → <see cref="Update"/> → <see cref="Input"/>.
+/// Startup order: <see cref="Input"/> → <see cref="Audio"/> → <see cref="Update"/> → <see cref="Draw"/>.
+/// Shutdown order: <see cref="Draw"/> → <see cref="Update"/> → <see cref="Audio"/> → <see cref="Input"/>.
 /// </remarks>
 public sealed class GameThreadRunner : IDisposable
 {
@@ -25,12 +25,26 @@ public sealed class GameThreadRunner : IDisposable
     /// <param name="update">The update thread, or <see langword="null"/> to create a default <see cref="UpdateThread"/>.</param>
     /// <param name="draw">The draw thread, or <see langword="null"/> to create a default <see cref="DrawThread"/>.</param>
     public GameThreadRunner(InputThread? input = null, UpdateThread? update = null, DrawThread? draw = null)
+        : this(input, update, draw, audio: null)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GameThreadRunner"/> class, taking ownership of the threads.
+    /// </summary>
+    /// <param name="input">The input thread, or <see langword="null"/> to create a default <see cref="InputThread"/>.</param>
+    /// <param name="update">The update thread, or <see langword="null"/> to create a default <see cref="UpdateThread"/>.</param>
+    /// <param name="draw">The draw thread, or <see langword="null"/> to create a default <see cref="DrawThread"/>.</param>
+    /// <param name="audio">The audio thread, or <see langword="null"/> to create a default <see cref="AudioThread"/>.</param>
+    public GameThreadRunner(InputThread? input, UpdateThread? update, DrawThread? draw, AudioThread? audio)
     {
         Input = input ?? new InputThread();
+        Audio = audio ?? new AudioThread();
         Update = update ?? new UpdateThread();
         Draw = draw ?? new DrawThread();
 
         Input.ExceptionThrown += onThreadException;
+        Audio.ExceptionThrown += onThreadException;
         Update.ExceptionThrown += onThreadException;
         Draw.ExceptionThrown += onThreadException;
     }
@@ -39,6 +53,11 @@ public sealed class GameThreadRunner : IDisposable
     /// Gets the input thread.
     /// </summary>
     public InputThread Input { get; }
+
+    /// <summary>
+    /// Gets the audio thread.
+    /// </summary>
+    public AudioThread Audio { get; }
 
     /// <summary>
     /// Gets the update thread.
@@ -56,7 +75,7 @@ public sealed class GameThreadRunner : IDisposable
     public bool IsRunning => Volatile.Read(ref isRunning);
 
     /// <summary>
-    /// Starts all three threads on dedicated background threads in <c>Input → Update → Draw</c> order.
+    /// Starts all four threads on dedicated background threads in <c>Input → Audio → Update → Draw</c> order.
     /// </summary>
     public void Start()
     {
@@ -78,6 +97,9 @@ public sealed class GameThreadRunner : IDisposable
             Input.Start();
 
             if (Volatile.Read(ref stopInProgress) == 0)
+                Audio.Start();
+
+            if (Volatile.Read(ref stopInProgress) == 0)
                 Update.Start();
 
             if (Volatile.Read(ref stopInProgress) == 0)
@@ -94,11 +116,11 @@ public sealed class GameThreadRunner : IDisposable
     }
 
     /// <summary>
-    /// Runs <see cref="Input"/> on the calling (main) thread while <see cref="Update"/> and <see cref="Draw"/>
-    /// run on dedicated background threads, following <c>Input → Update → Draw</c> startup and
-    /// <c>Draw → Update → Input</c> shutdown ordering.
+    /// Runs <see cref="Input"/> on the calling (main) thread while <see cref="Audio"/>, <see cref="Update"/>, and <see cref="Draw"/>
+    /// run on dedicated background threads, following <c>Input → Audio → Update → Draw</c> startup and
+    /// <c>Draw → Update → Audio → Input</c> shutdown ordering.
     /// </summary>
-    /// <param name="onStarted">An optional callback invoked on the main thread after all three threads have started.</param>
+    /// <param name="onStarted">An optional callback invoked on the main thread after all four threads have started.</param>
     public void Run(Action? onStarted = null)
     {
         lock (runnerLock)
@@ -121,6 +143,7 @@ public sealed class GameThreadRunner : IDisposable
             Input.PrepareInline();
             inputPrepared = true;
 
+            Audio.Start();
             Update.Start();
             Draw.Start();
 
@@ -133,6 +156,7 @@ public sealed class GameThreadRunner : IDisposable
             {
                 Draw.Stop();
                 Update.Stop();
+                Audio.Stop();
 
                 if (inputPrepared)
                     Input.CompleteInlineExit();
@@ -146,7 +170,7 @@ public sealed class GameThreadRunner : IDisposable
     }
 
     /// <summary>
-    /// Requests shutdown and waits for all threads to stop in <c>Draw → Update → Input</c> order.
+    /// Requests shutdown and waits for all threads to stop in <c>Draw → Update → Audio → Input</c> order.
     /// Safe to call repeatedly or from within any managed game thread without deadlocking.
     /// </summary>
     public void Stop()
@@ -191,11 +215,13 @@ public sealed class GameThreadRunner : IDisposable
         }
 
         Input.ExceptionThrown -= onThreadException;
+        Audio.ExceptionThrown -= onThreadException;
         Update.ExceptionThrown -= onThreadException;
         Draw.ExceptionThrown -= onThreadException;
 
         Draw.Dispose();
         Update.Dispose();
+        Audio.Dispose();
         Input.Dispose();
         stoppedSignal.Dispose();
     }
@@ -208,6 +234,7 @@ public sealed class GameThreadRunner : IDisposable
             {
                 Draw.Stop();
                 Update.Stop();
+                Audio.Stop();
                 Input.Stop();
             }
             finally
@@ -223,7 +250,7 @@ public sealed class GameThreadRunner : IDisposable
     }
 
     private bool isOnManagedThread()
-        => Input.IsCurrentThread || Update.IsCurrentThread || Draw.IsCurrentThread;
+        => Input.IsCurrentThread || Audio.IsCurrentThread || Update.IsCurrentThread || Draw.IsCurrentThread;
 
     private void onThreadException(GameThread thread, Exception exception)
     {
