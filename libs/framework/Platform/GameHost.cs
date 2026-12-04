@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.ExceptionServices;
+using kajarlabs.Framework.Audio;
 using kajarlabs.Framework.Graphics;
 using kajarlabs.Framework.Graphics.Rendering;
 using kajarlabs.Framework.IO;
@@ -21,6 +22,7 @@ public partial class GameHost : IDisposable
     private readonly BackgroundLoggerProvider? backgroundLoggerProvider;
     private readonly UnhandledExceptionFlushHook? unhandledExceptionHook;
     private readonly HostInputThread inputThread;
+    private readonly HostAudioThread audioThread;
     private readonly HostUpdateThread updateThread;
     private readonly HostDrawThread drawThread;
     private readonly Lock lifecycleLock = new();
@@ -46,16 +48,21 @@ public partial class GameHost : IDisposable
     /// </summary>
     /// <param name="options">Optional configuration for storage, logging, and window creation.</param>
     public GameHost(HostOptions? options = null)
-        : this(options, SdlPlatformBackend.INSTANCE, SdlGpuBackend.INSTANCE)
+        : this(options, SdlPlatformBackend.INSTANCE, SdlGpuBackend.INSTANCE, audioBackend: null)
     {
     }
 
     internal GameHost(HostOptions? options, IPlatformBackend backend)
-        : this(options, backend, gpuBackend: null)
+        : this(options, backend, gpuBackend: null, audioBackend: null)
     {
     }
 
     internal GameHost(HostOptions? options, IPlatformBackend backend, IGpuBackend? gpuBackend)
+        : this(options, backend, gpuBackend, audioBackend: null)
+    {
+    }
+
+    internal GameHost(HostOptions? options, IPlatformBackend backend, IGpuBackend? gpuBackend, IAudioBackend? audioBackend)
     {
         ArgumentNullException.ThrowIfNull(backend);
 
@@ -92,14 +99,17 @@ public partial class GameHost : IDisposable
             unhandledExceptionHook = new UnhandledExceptionFlushHook(backgroundLoggerProvider, Logger);
 
         inputThread = new HostInputThread(this);
+        audioThread = new HostAudioThread(this);
         updateThread = new HostUpdateThread(this);
         drawThread = new HostDrawThread(this);
+        Audio = new AudioManager(audioThread, audioBackend, loggerFactory.CreateLogger<AudioManager>());
 
         inputThread.ExceptionThrown += onThreadException;
+        audioThread.ExceptionThrown += onThreadException;
         updateThread.ExceptionThrown += onThreadException;
         drawThread.ExceptionThrown += onThreadException;
 
-        Threads = new GameThreadRunner(inputThread, updateThread, drawThread);
+        Threads = new GameThreadRunner(inputThread, updateThread, drawThread, audioThread);
     }
 
     /// <summary>
@@ -133,7 +143,12 @@ public partial class GameHost : IDisposable
     public IRenderer Renderer => Volatile.Read(ref activeRenderer);
 
     /// <summary>
-    /// Gets the thread runner coordinating the <c>Input</c>, <c>Update</c>, and <c>Draw</c> threads.
+    /// Gets the audio manager owned by this host.
+    /// </summary>
+    public AudioManager Audio { get; }
+
+    /// <summary>
+    /// Gets the thread runner coordinating the <c>Input</c>, <c>Audio</c>, <c>Update</c>, and <c>Draw</c> threads.
     /// </summary>
     public GameThreadRunner Threads { get; }
 
@@ -156,6 +171,11 @@ public partial class GameHost : IDisposable
     /// Gets a value indicating whether this host installs SDL log routing.
     /// </summary>
     protected virtual bool ShouldRouteSdlLogs => true;
+
+    /// <summary>
+    /// Gets a value indicating whether this host initializes hardware audio output.
+    /// </summary>
+    protected virtual bool ShouldEnableAudio => true;
 
     /// <summary>
     /// Gets an optional SDL video driver hint applied when initializing the video subsystem.
@@ -234,6 +254,20 @@ public partial class GameHost : IDisposable
     }
 
     /// <summary>
+    /// Called once on the audio thread after the audio backend has been initialized.
+    /// </summary>
+    protected virtual void OnAudioInitialize()
+    {
+    }
+
+    /// <summary>
+    /// Called once per frame on the audio thread after audio control-plane updates have executed.
+    /// </summary>
+    protected virtual void OnAudioFrame()
+    {
+    }
+
+    /// <summary>
     /// Called once on the update thread after <see cref="Game.Load"/> has executed.
     /// </summary>
     protected virtual void OnUpdateInitialize()
@@ -281,6 +315,7 @@ public partial class GameHost : IDisposable
 
         if (Volatile.Read(ref runThreadId) != Environment.CurrentManagedThreadId
             && !inputThread.IsCurrentThread
+            && !audioThread.IsCurrentThread
             && !updateThread.IsCurrentThread
             && !drawThread.IsCurrentThread)
         {
@@ -288,10 +323,12 @@ public partial class GameHost : IDisposable
         }
 
         inputThread.ExceptionThrown -= onThreadException;
+        audioThread.ExceptionThrown -= onThreadException;
         updateThread.ExceptionThrown -= onThreadException;
         drawThread.ExceptionThrown -= onThreadException;
 
         Threads.Dispose();
+        Audio.Dispose();
         Volatile.Read(ref activeRenderer).Dispose();
         unhandledExceptionHook?.Dispose();
         loggerFactory.Dispose();
@@ -366,6 +403,15 @@ public partial class GameHost : IDisposable
 
             if (Window is { } window)
                 window.Resized -= onWindowResized;
+
+            try
+            {
+                Audio.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                logAudioCleanupError(Logger, ex);
+            }
 
             try
             {
@@ -630,6 +676,9 @@ public partial class GameHost : IDisposable
     [LoggerMessage(Level = LogLevel.Error, Message = "Error shutting down renderer during cleanup")]
     private static partial void logRendererCleanupError(ILogger logger, Exception exception);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error shutting down audio manager during cleanup")]
+    private static partial void logAudioCleanupError(ILogger logger, Exception exception);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Using NullRenderer because SDL video driver is 'dummy'")]
     private static partial void logDummyVideoFallback(ILogger logger);
 
@@ -669,6 +718,36 @@ public partial class GameHost : IDisposable
 
             Volatile.Read(ref host.activeRenderer).Shutdown();
             host.Window?.Destroy();
+        }
+    }
+
+    private sealed class HostAudioThread : AudioThread
+    {
+        private readonly GameHost host;
+
+        public HostAudioThread(GameHost host)
+        {
+            this.host = host;
+        }
+
+        protected override void OnInitialize()
+        {
+            host.Audio.Initialize(host.ShouldEnableAudio);
+            host.OnAudioInitialize();
+        }
+
+        protected override void OnNewFrame()
+        {
+            if (host.IsExitRequested)
+                return;
+
+            host.Audio.Update(Clock.ElapsedFrameTime);
+            host.OnAudioFrame();
+        }
+
+        protected override void OnExit()
+        {
+            host.Audio.Shutdown();
         }
     }
 
