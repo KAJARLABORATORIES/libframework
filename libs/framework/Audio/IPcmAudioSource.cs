@@ -1,8 +1,8 @@
 namespace kajarlabs.Framework.Audio;
 
 /// <summary>
-/// Provides pull-based interleaved 32-bit floating-point PCM audio frames for procedural synthesizers,
-/// external chip emulators (such as SPC700), and custom audio decoders.
+/// Provides pull-based interleaved 32-bit floating-point PCM audio frames for procedural synthesizers
+/// and custom audio decoders.
 /// </summary>
 /// <remarks>
 /// <see cref="ReadFrames"/> may be invoked directly from the real-time native audio mixing thread.

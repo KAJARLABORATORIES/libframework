@@ -87,14 +87,14 @@ public sealed class TrackAndPcmSourceTests
     }
 
     [Fact]
-    public void UnboundedSpc700StylePcmSourceStreamsContinuouslyAtNative32kHz()
+    public void UnboundedPcmSourceStreamsContinuouslyAtCustomSampleRate()
     {
         using var audioThread = new AudioThread(targetFrequency: 0);
         using var manager = new AudioManager(audioThread);
         manager.Initialize(enableHardwareAudio: false);
 
-        var spcSource = new TestPcmSource(sampleRate: 32_000, channelCount: 2, lengthInFrames: -1, canSeek: false);
-        var track = manager.CreateTrack(spcSource, "spc700-live", leaveOpen: false);
+        var source = new TestPcmSource(sampleRate: 32_000, channelCount: 2, lengthInFrames: -1, canSeek: false);
+        var track = manager.CreateTrack(source, "procedural-live", leaveOpen: false);
 
         Assert.True(double.IsPositiveInfinity(track.Length));
         Assert.False(track.Seek(100.0));
@@ -104,12 +104,12 @@ public sealed class TrackAndPcmSourceTests
 
         Assert.True(track.IsRunning);
         Assert.False(track.HasCompleted);
-        Assert.Equal(3_200, spcSource.TotalFramesRead);
-        Assert.False(spcSource.IsDisposed);
+        Assert.Equal(3_200, source.TotalFramesRead);
+        Assert.False(source.IsDisposed);
 
         track.Dispose();
         Assert.True(track.IsDisposed);
-        Assert.True(spcSource.IsDisposed);
+        Assert.True(source.IsDisposed);
     }
 
     [Fact]
