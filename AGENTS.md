@@ -12,6 +12,7 @@ English for everything in the repository and on GitHub: code, comments, docs, co
 
 ## Workflow & Gates
 - Every change starts from an issue.
+- When creating GitHub issues, always populate **Type** (`Task`, `Feature`, or `Bug`), **Fields** (`Priority`), **Milestone** (when applicable), and **Relationships** (`Blocked by` / `Blocking` dependencies).
 - **Plan first:** When asked to work on an issue, inspect the affected files and output an implementation plan (files to touch, public API changes, test strategy). Wait for explicit approval before editing files.
 - Branch name: `<type>/<issue-number>-<short-slug>`, e.g. `feat/12-headless-host`.
 - Target branch for all PRs is `develop` (`gh pr create --base develop`). One issue per PR when possible.
@@ -20,10 +21,11 @@ English for everything in the repository and on GitHub: code, comments, docs, co
 
 ## Verification (run before opening a PR)
 - Full check (restore, format check, Release build/test, NativeAOT smoke, pack): `./scripts/check.ps1` (Windows) or `./scripts/check.sh` (Linux/macOS).
-- Apply formatting fixes if needed: `dotnet format`.
+- Apply formatting fixes if needed: run `dotnet format` with `Configuration=Release` (matching `check.ps1` / `check.sh`) and review `git diff` to ensure source-generated `[Cached]` fields are not removed.
 
 ## Commits & Labels
 - Conventional Commits: `feat`, `fix`, `docs`, `ci`, `chore`, `test`, `refactor`. Append `!` for breaking changes (`feat!:`).
+- **Atomic commits:** Never bundle large or multi-concern changes into a single monolithic commit. Split work into small, logical, cohesive commits (e.g., core abstraction/layer, implementation, host/DI integration, tests, samples/docs) so each commit is focused and reviewable.
 - Exactly one primary label per PR: `feature`, `fix`, `docs`, `ci`, `chore`, or `dependencies`.
 - Add `breaking-change` when introducing a breaking public API change.
 - Add relevant `area:*` labels (required for `feature`, `fix`, `ci`, or `chore` touching code/build).
