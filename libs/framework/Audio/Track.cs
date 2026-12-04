@@ -268,6 +268,23 @@ public sealed class Track : AdjustableAudioComponent, IAdjustableClock, IDisposa
             return latestCursor;
     }
 
+    internal void GetSyncState(out double currentTimeMs, out double rate, out bool isRunning)
+    {
+        AudioTrackCursorState state;
+
+        lock (stateLock)
+        {
+            if (!disposed && handle.IsValid && backend.IsInitialized)
+                latestCursor = backend.GetTrackCursorState(handle);
+
+            state = latestCursor;
+        }
+
+        currentTimeMs = state.SampleRate > 0 ? (state.Frame * 1000.0) / state.SampleRate : 0.0;
+        rate = Frequency.Value;
+        isRunning = state.IsPlaying;
+    }
+
     internal void PollBackendState()
     {
         var raiseCompleted = false;
