@@ -17,6 +17,7 @@ internal sealed class NullAudioBackend : IAudioBackend
     private readonly Dictionary<nint, VirtualSample> samples = [];
     private readonly Dictionary<nint, VirtualChannel> channelsByHandle = [];
     private readonly List<VirtualChannel> activeChannels = [];
+    private readonly float[] pcmScratchBuffer = new float[1024 * DEFAULT_CHANNELS];
 
     private nint nextHandle;
     private bool initialized;
@@ -81,6 +82,12 @@ internal sealed class NullAudioBackend : IAudioBackend
                 var frameDelta = (elapsedMilliseconds / 1000.0) * track.SampleRate * track.Pitch;
                 if (frameDelta <= 0)
                     continue;
+
+                if (track.PcmSource is { } pcmSource)
+                {
+                    advancePcmTrackLocked(track, pcmSource, frameDelta);
+                    continue;
+                }
 
                 track.FramePosition += frameDelta;
 
@@ -185,6 +192,29 @@ internal sealed class NullAudioBackend : IAudioBackend
         return CreateVirtualTrack(bus, sampleRate, lengthInFrames);
     }
 
+    public AudioTrackHandle CreateTrackFromPcmSource(AudioBusHandle bus, IPcmAudioSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        if (source.SampleRate <= 0 || source.ChannelCount is < 1 or > DEFAULT_CHANNELS || source.LengthInFrames < -1)
+            return AudioTrackHandle.Invalid;
+
+        lock (stateLock)
+        {
+            if (!initialized)
+                return AudioTrackHandle.Invalid;
+
+            if (bus.IsValid && !buses.ContainsKey(bus.Value))
+                return AudioTrackHandle.Invalid;
+
+            var handle = allocateHandle();
+            var track = new VirtualTrack(handle, bus, source.SampleRate, source.LengthInFrames, source.ChannelCount, source);
+            tracksByHandle[handle] = track;
+            activeTracks.Add(track);
+            return new AudioTrackHandle(handle);
+        }
+    }
+
     internal AudioTrackHandle CreateVirtualTrack(AudioBusHandle bus, int sampleRate, long lengthInFrames)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
@@ -199,7 +229,7 @@ internal sealed class NullAudioBackend : IAudioBackend
                 return AudioTrackHandle.Invalid;
 
             var handle = allocateHandle();
-            var track = new VirtualTrack(handle, bus, sampleRate, lengthInFrames);
+            var track = new VirtualTrack(handle, bus, sampleRate, lengthInFrames, DEFAULT_CHANNELS, pcmSource: null);
             tracksByHandle[handle] = track;
             activeTracks.Add(track);
             return new AudioTrackHandle(handle);
@@ -225,13 +255,26 @@ internal sealed class NullAudioBackend : IAudioBackend
             if (!tracksByHandle.TryGetValue(track.Value, out var entry))
                 return;
 
-            if (entry.AtEnd && entry.LengthInFrames > 0)
+            if (entry.AtEnd)
             {
-                entry.FramePosition = 0;
-                entry.AtEnd = false;
+                if (entry.PcmSource is { } pcmSource)
+                {
+                    if (pcmSource.CanSeek && pcmSource.Seek(0))
+                    {
+                        entry.FramePosition = 0;
+                        entry.PendingFrames = 0;
+                        entry.AtEnd = false;
+                    }
+                }
+                else if (entry.LengthInFrames > 0)
+                {
+                    entry.FramePosition = 0;
+                    entry.AtEnd = false;
+                }
             }
 
-            entry.IsPlaying = true;
+            if (!entry.AtEnd)
+                entry.IsPlaying = true;
         }
     }
 
@@ -256,6 +299,14 @@ internal sealed class NullAudioBackend : IAudioBackend
 
             if (entry.LengthInFrames > 0 && frameIndex > entry.LengthInFrames)
                 frameIndex = entry.LengthInFrames;
+
+            if (entry.PcmSource is { } pcmSource)
+            {
+                if (!pcmSource.CanSeek || !pcmSource.Seek(frameIndex))
+                    return false;
+
+                entry.PendingFrames = 0;
+            }
 
             entry.FramePosition = frameIndex;
             entry.AtEnd = entry.LengthInFrames > 0 && frameIndex >= entry.LengthInFrames;
@@ -513,6 +564,54 @@ internal sealed class NullAudioBackend : IAudioBackend
         return false;
     }
 
+    private void advancePcmTrackLocked(VirtualTrack track, IPcmAudioSource source, double frameDelta)
+    {
+        track.PendingFrames += frameDelta;
+        var framesRemaining = (long)track.PendingFrames;
+        track.PendingFrames -= framesRemaining;
+
+        if (framesRemaining <= 0)
+            return;
+
+        var maxChunkFrames = pcmScratchBuffer.Length / track.Channels;
+
+        while (framesRemaining > 0 && track.IsPlaying)
+        {
+            var requestedFrames = (int)Math.Min(framesRemaining, maxChunkFrames);
+            var slice = pcmScratchBuffer.AsSpan(0, requestedFrames * track.Channels);
+            slice.Clear();
+
+            var readFrames = Math.Clamp(source.ReadFrames(slice), 0, requestedFrames);
+            track.FramePosition += readFrames;
+            framesRemaining -= readFrames;
+
+            var hitFiniteLength = track.LengthInFrames > 0 && track.FramePosition >= track.LengthInFrames;
+            var hitEof = readFrames < requestedFrames;
+
+            if (!hitEof && !hitFiniteLength)
+                continue;
+
+            if (track.Looping && source.CanSeek && source.Seek(0))
+            {
+                track.FramePosition = 0;
+                track.PendingFrames = 0;
+                track.AtEnd = false;
+
+                if (readFrames == 0)
+                    break;
+
+                continue;
+            }
+
+            if (track.LengthInFrames > 0 && track.FramePosition > track.LengthInFrames)
+                track.FramePosition = track.LengthInFrames;
+
+            track.IsPlaying = false;
+            track.AtEnd = true;
+            break;
+        }
+    }
+
     private nint allocateHandle()
     {
         nextHandle++;
@@ -591,12 +690,14 @@ internal sealed class NullAudioBackend : IAudioBackend
 
     private sealed class VirtualTrack
     {
-        public VirtualTrack(nint handle, AudioBusHandle bus, int sampleRate, long lengthInFrames)
+        public VirtualTrack(nint handle, AudioBusHandle bus, int sampleRate, long lengthInFrames, int channels, IPcmAudioSource? pcmSource)
         {
             Handle = handle;
             Bus = bus;
             SampleRate = sampleRate;
             LengthInFrames = lengthInFrames;
+            Channels = channels;
+            PcmSource = pcmSource;
         }
 
         public nint Handle { get; }
@@ -607,7 +708,13 @@ internal sealed class NullAudioBackend : IAudioBackend
 
         public long LengthInFrames { get; }
 
+        public int Channels { get; }
+
+        public IPcmAudioSource? PcmSource { get; }
+
         public double FramePosition { get; set; }
+
+        public double PendingFrames { get; set; }
 
         public bool IsPlaying { get; set; }
 

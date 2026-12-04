@@ -26,6 +26,10 @@ public class Game : IDisposable
     private TextureCache? textures;
     private CompositeResourceProvider? fontResourceScope;
     private FontCache? fonts;
+    private CompositeResourceProvider? trackResourceScope;
+    private TrackStore? tracks;
+    private CompositeResourceProvider? sampleResourceScope;
+    private SampleStore? samples;
     private bool disposed;
 
     /// <summary>
@@ -110,6 +114,22 @@ public class Game : IDisposable
         => fonts ?? throw new InvalidOperationException("Game fonts are not initialized until the game is loaded by a GameHost.");
 
     /// <summary>
+    /// Gets the root <see cref="TrackStore"/> initialized for this game before <see cref="Load"/>, probing the
+    /// <c>Tracks/</c> namespace first and falling back to the root of <see cref="Resources"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when accessed before the game is loaded by a host.</exception>
+    public TrackStore Tracks
+        => tracks ?? throw new InvalidOperationException("Game tracks are not initialized until the game is loaded by a GameHost.");
+
+    /// <summary>
+    /// Gets the root <see cref="SampleStore"/> initialized for this game before <see cref="Load"/>, probing the
+    /// <c>Samples/</c> namespace first and falling back to the root of <see cref="Resources"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when accessed before the game is loaded by a host.</exception>
+    public SampleStore Samples
+        => samples ?? throw new InvalidOperationException("Game samples are not initialized until the game is loaded by a GameHost.");
+
+    /// <summary>
     /// Gets the root read-only dependency collection initialized for this game before <see cref="Load"/>,
     /// or <see cref="DependencyCollection.EMPTY"/> before initialization.
     /// </summary>
@@ -165,6 +185,24 @@ public class Game : IDisposable
                 fonts = new FontCache(Renderer, scopedFontResources, LoggerFactory.CreateLogger<FontCache>());
             }
 
+            if (tracks is null)
+            {
+                var scopedTrackResources = new CompositeResourceProvider();
+                scopedTrackResources.AddProvider(Resources, leaveOpen: true);
+                scopedTrackResources.AddProvider(new NamespacedResourceProvider(Resources, "Tracks", leaveOpen: true), leaveOpen: false);
+                trackResourceScope = scopedTrackResources;
+                tracks = Audio.GetTrackStore(scopedTrackResources);
+            }
+
+            if (samples is null)
+            {
+                var scopedSampleResources = new CompositeResourceProvider();
+                scopedSampleResources.AddProvider(Resources, leaveOpen: true);
+                scopedSampleResources.AddProvider(new NamespacedResourceProvider(Resources, "Samples", leaveOpen: true), leaveOpen: false);
+                sampleResourceScope = scopedSampleResources;
+                samples = Audio.GetSampleStore(scopedSampleResources);
+            }
+
             var rootDependencies = new DependencyCollection();
             rootDependencies.Cache(this);
             rootDependencies.Cache(Host);
@@ -178,6 +216,10 @@ public class Game : IDisposable
             rootDependencies.Cache(Textures);
             rootDependencies.Cache<IFontStore>(Fonts);
             rootDependencies.Cache(Fonts);
+            rootDependencies.Cache<ITrackStore>(Tracks);
+            rootDependencies.Cache(Tracks);
+            rootDependencies.Cache<ISampleStore>(Samples);
+            rootDependencies.Cache(Samples);
 
             if (Window is { } window)
                 rootDependencies.Cache(window);
@@ -285,6 +327,10 @@ public class Game : IDisposable
         disposed = true;
         Dependencies = DependencyCollection.EMPTY;
         InputManager.Dispose();
+        samples?.Dispose();
+        sampleResourceScope?.Dispose();
+        tracks?.Dispose();
+        trackResourceScope?.Dispose();
         fonts?.Dispose();
         fontResourceScope?.Dispose();
         textures?.Dispose();

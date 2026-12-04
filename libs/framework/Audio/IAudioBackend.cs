@@ -24,6 +24,8 @@ internal interface IAudioBackend : IDisposable
 
     AudioTrackHandle CreateTrackFromMemory(AudioBusHandle bus, ReadOnlySpan<byte> encodedData);
 
+    AudioTrackHandle CreateTrackFromPcmSource(AudioBusHandle bus, IPcmAudioSource source);
+
     void DestroyTrack(AudioTrackHandle track);
 
     void StartTrack(AudioTrackHandle track);

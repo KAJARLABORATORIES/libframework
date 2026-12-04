@@ -293,6 +293,8 @@ public sealed partial class AudioManagerHostIntegrationTests
 
         public AudioTrackHandle CreateTrackFromMemory(AudioBusHandle bus, ReadOnlySpan<byte> encodedData) => AudioTrackHandle.Invalid;
 
+        public AudioTrackHandle CreateTrackFromPcmSource(AudioBusHandle bus, IPcmAudioSource source) => AudioTrackHandle.Invalid;
+
         public void DestroyTrack(AudioTrackHandle track)
         {
         }
