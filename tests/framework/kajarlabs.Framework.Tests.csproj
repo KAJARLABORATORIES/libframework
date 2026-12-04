@@ -7,6 +7,9 @@
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Audio\Fixtures\*">
+      <LogicalName>kajarlabs.Framework.Tests.Audio.Fixtures.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Graphics\Decoding\Fixtures\*">
       <LogicalName>kajarlabs.Framework.Tests.Graphics.Decoding.Fixtures.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
