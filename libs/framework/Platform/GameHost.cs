@@ -48,7 +48,7 @@ public partial class GameHost : IDisposable
     /// </summary>
     /// <param name="options">Optional configuration for storage, logging, and window creation.</param>
     public GameHost(HostOptions? options = null)
-        : this(options, SdlPlatformBackend.INSTANCE, SdlGpuBackend.INSTANCE, audioBackend: null)
+        : this(options, SdlPlatformBackend.INSTANCE, SdlGpuBackend.INSTANCE, audioBackend: new MiniaudioBackend())
     {
     }
 
