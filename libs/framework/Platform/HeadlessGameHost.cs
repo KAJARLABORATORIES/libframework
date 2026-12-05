@@ -38,7 +38,7 @@ public class HeadlessGameHost : GameHost
         bool useRealTimeThrottling,
         IPlatformBackend backend,
         IAudioBackend? audioBackend = null)
-        : base(options, backend, gpuBackend: null, audioBackend)
+        : base(options, backend, gpuBackend: null, audioBackend, clipboard: new InMemoryClipboard())
     {
         ownedUserDataPath = ownsUserDataPath ? Options.UserDataPath : null;
 
@@ -116,6 +116,12 @@ public class HeadlessGameHost : GameHost
 
         EnqueueInputEvent(PlatformInputEvent.TextInput(text));
     }
+
+    /// <summary>
+    /// Enqueues a synthetic IME text composition event (pass an empty <paramref name="text"/> to cancel composition).
+    /// </summary>
+    public void InjectTextEditing(string text, int start = 0, int length = 0)
+        => EnqueueInputEvent(PlatformInputEvent.TextEditing(text, start, length));
 
     /// <summary>
     /// Enqueues a synthetic window focus gained or lost event.

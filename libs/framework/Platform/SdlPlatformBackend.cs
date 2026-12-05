@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using kajarlabs.Framework.Input;
 using kajarlabs.Framework.Logging;
+using kajarlabs.Framework.Numerics;
 using Microsoft.Extensions.Logging;
 using SDL3;
 
@@ -95,6 +96,47 @@ internal sealed class SdlPlatformBackend : IPlatformBackend
             SDL.StopTextInput(handle);
     }
 
+    public void SetTextInputArea(nint handle, RectangleI? area, int cursorOffset)
+    {
+        if (handle == nint.Zero)
+            return;
+
+        if (area is { } rect)
+        {
+            var sdlRect = new SDL.Rect
+            {
+                X = rect.X,
+                Y = rect.Y,
+                W = rect.Width,
+                H = rect.Height,
+            };
+            SDL.SetTextInputArea(handle, in sdlRect, cursorOffset);
+        }
+        else
+        {
+            SDL.SetTextInputArea(handle, nint.Zero, 0);
+        }
+    }
+
+    public string? GetClipboardText()
+    {
+        if (SDL.WasInit(SDL.InitFlags.Video) == 0 || !SDL.HasClipboardText())
+            return null;
+
+        var text = SDL.GetClipboardText();
+        return string.IsNullOrEmpty(text) ? null : text;
+    }
+
+    public void SetClipboardText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (SDL.WasInit(SDL.InitFlags.Video) == 0)
+            return;
+
+        SDL.SetClipboardText(text);
+    }
+
     public bool PollEvent(out PlatformEvent platformEvent)
     {
         if (!SDL.PollEvent(out var sdlEvent))
@@ -169,6 +211,7 @@ internal sealed class SdlPlatformBackend : IPlatformBackend
             SDL.EventType.KeyDown => translateKey(in sdlEvent.Key, isDown: true),
             SDL.EventType.KeyUp => translateKey(in sdlEvent.Key, isDown: false),
             SDL.EventType.TextInput => translateTextInput(in sdlEvent.Text),
+            SDL.EventType.TextEditing => translateTextEditing(in sdlEvent.Edit),
             _ => new PlatformEvent(PlatformEventType.Other),
         };
 
@@ -233,6 +276,60 @@ internal sealed class SdlPlatformBackend : IPlatformBackend
             PlatformEventType.TextInput,
             textEvent.WindowID,
             Input: PlatformInputEvent.TextInput(text));
+    }
+
+    private static PlatformEvent translateTextEditing(in SDL.TextEditingEvent editEvent)
+    {
+        // Decode UTF-8 immediately on InputThread so native SDL pointers never cross thread boundaries.
+        var text = editEvent.Text != nint.Zero ? Marshal.PtrToStringUTF8(editEvent.Text) ?? string.Empty : string.Empty;
+        normalizeEditingRange(text, editEvent.Start, editEvent.Length, out var start, out var length);
+
+        return new PlatformEvent(
+            PlatformEventType.TextEditing,
+            editEvent.WindowID,
+            Input: PlatformInputEvent.TextEditing(text, start, length));
+    }
+
+    private static void normalizeEditingRange(string text, int rawStart, int rawLength, out int start, out int length)
+    {
+        if (text.Length == 0)
+        {
+            start = 0;
+            length = 0;
+            return;
+        }
+
+        var codePointStart = rawStart < 0 ? 0 : rawStart;
+        var codePointLength = rawLength < 0 ? 0 : rawLength;
+
+        start = advanceCodePoints(text, 0, codePointStart);
+
+        if (codePointLength == 0 || start >= text.Length)
+        {
+            length = 0;
+            return;
+        }
+
+        var end = advanceCodePoints(text, start, codePointLength);
+        length = end - start;
+    }
+
+    private static int advanceCodePoints(string text, int utf16Start, int codePointCount)
+    {
+        var index = utf16Start;
+        var remaining = codePointCount;
+
+        while (index < text.Length && remaining > 0)
+        {
+            index += char.IsHighSurrogate(text[index])
+                && index + 1 < text.Length
+                && char.IsLowSurrogate(text[index + 1])
+                ? 2
+                : 1;
+            remaining--;
+        }
+
+        return index;
     }
 
     private static KeyModifiers mapModifiers(SDL.Keymod mod)

@@ -1,3 +1,4 @@
+using kajarlabs.Framework.Numerics;
 using Microsoft.Extensions.Logging;
 
 namespace kajarlabs.Framework.Platform;
@@ -23,6 +24,7 @@ internal enum PlatformEventType
     KeyUp = 16,
     TextInput = 17,
     WindowExposed = 18,
+    TextEditing = 19,
 }
 
 internal delegate void PlatformEventWatchCallback(in PlatformEvent platformEvent);
@@ -59,6 +61,12 @@ internal interface IPlatformBackend
     void StartTextInput(nint handle);
 
     void StopTextInput(nint handle);
+
+    void SetTextInputArea(nint handle, RectangleI? area, int cursorOffset);
+
+    string? GetClipboardText();
+
+    void SetClipboardText(string text);
 
     bool PollEvent(out PlatformEvent platformEvent);
 
