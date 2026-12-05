@@ -16,6 +16,7 @@ internal enum PlatformInputEventType
     WindowFocusLost = 8,
     WindowMouseEnter = 9,
     WindowMouseLeave = 10,
+    TextEditing = 11,
 }
 
 internal readonly record struct PlatformInputEvent
@@ -41,6 +42,10 @@ internal readonly record struct PlatformInputEvent
     public bool IsPrecise { get; init; }
 
     public string? Text { get; init; }
+
+    public int EditingStart { get; init; }
+
+    public int EditingLength { get; init; }
 
     public static PlatformInputEvent MouseMotion(Vector2 position, Vector2 delta)
         => new()
@@ -87,6 +92,23 @@ internal readonly record struct PlatformInputEvent
         {
             Type = PlatformInputEventType.TextInput,
             Text = text,
+        };
+    }
+
+    public static PlatformInputEvent TextEditing(string text, int start = 0, int length = 0)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(start, text.Length);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, text.Length - start);
+
+        return new()
+        {
+            Type = PlatformInputEventType.TextEditing,
+            Text = text,
+            EditingStart = start,
+            EditingLength = length,
         };
     }
 

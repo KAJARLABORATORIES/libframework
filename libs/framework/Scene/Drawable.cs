@@ -1281,6 +1281,8 @@ public class Drawable : IDisposable
                 return OnKeyUp(keyUp);
             case TextInputEvent textInput:
                 return OnTextInput(textInput);
+            case TextEditingEvent textEditing:
+                return OnTextEditing(textEditing);
             case FocusEvent focus:
                 OnFocus(focus);
                 return false;
@@ -1367,6 +1369,11 @@ public class Drawable : IDisposable
     /// Invoked when committed UTF-8 text input is delivered.
     /// </summary>
     protected virtual bool OnTextInput(TextInputEvent e) => false;
+
+    /// <summary>
+    /// Invoked when an active IME text composition updates or is cancelled.
+    /// </summary>
+    protected virtual bool OnTextEditing(TextEditingEvent e) => false;
 
     /// <summary>
     /// Invoked when this drawable acquires keyboard input focus.

@@ -76,3 +76,41 @@ public sealed class TextInputEvent : UIEvent
     /// </summary>
     public string Text { get; }
 }
+
+/// <summary>
+/// Raised when an active IME text composition updates or is cancelled (empty <see cref="Text"/>).
+/// </summary>
+public sealed class TextEditingEvent : UIEvent
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TextEditingEvent"/> class.
+    /// </summary>
+    public TextEditingEvent(InputState currentState, string text, int start = 0, int length = 0, Drawable? target = null)
+        : base(currentState, target)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(start, text.Length);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, text.Length - start);
+
+        Text = text;
+        Start = start;
+        Length = length;
+    }
+
+    /// <summary>
+    /// Gets the active IME composition text, or <see cref="string.Empty"/> when composition is cancelled or cleared.
+    /// </summary>
+    public string Text { get; }
+
+    /// <summary>
+    /// Gets the UTF-16 start index of the active selection or cursor within <see cref="Text"/>.
+    /// </summary>
+    public int Start { get; }
+
+    /// <summary>
+    /// Gets the UTF-16 length of the active selection within <see cref="Text"/>.
+    /// </summary>
+    public int Length { get; }
+}

@@ -197,6 +197,10 @@ public class InputManager : Container
             case PlatformInputEventType.TextInput:
                 return !string.IsNullOrEmpty(inputEvent.Text) && handleTextInput(inputEvent.Text);
 
+            case PlatformInputEventType.TextEditing:
+                return inputEvent.Text is not null
+                    && handleTextEditing(inputEvent.Text, inputEvent.EditingStart, inputEvent.EditingLength);
+
             case PlatformInputEventType.WindowFocusGained:
                 CurrentState = CurrentState.WithWindowHasFocus(true);
                 return false;
@@ -595,6 +599,27 @@ public class InputManager : Container
         for (var i = 0; i < nonPositionalQueue.Count; i++)
         {
             if (nonPositionalQueue[i].TriggerEvent(textEvent))
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool handleTextEditing(string text, int start, int length)
+    {
+        var editEvent = new TextEditingEvent(CurrentState, text, start, length);
+
+        if (FocusedDrawable is { } focused && canHoldFocus(focused))
+        {
+            if (focused.TriggerEvent(editEvent))
+                return true;
+        }
+
+        buildOwnNonPositionalQueue(nonPositionalQueue);
+
+        for (var i = 0; i < nonPositionalQueue.Count; i++)
+        {
+            if (nonPositionalQueue[i].TriggerEvent(editEvent))
                 return true;
         }
 
