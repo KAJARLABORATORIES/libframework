@@ -4,6 +4,7 @@ using kajarlabs.Framework.Graphics;
 using kajarlabs.Framework.Graphics.Rendering;
 using kajarlabs.Framework.IO;
 using kajarlabs.Framework.IO.Resources;
+using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Platform;
 using kajarlabs.Framework.Scene;
 using kajarlabs.Framework.Tests.TestUtilities;
@@ -299,6 +300,16 @@ public sealed partial class GameResourcesIntegrationTests : IDisposable
         }
 
         public void StopTextInput(nint handle)
+        {
+        }
+
+        public void SetTextInputArea(nint handle, RectangleI? area, int cursorOffset)
+        {
+        }
+
+        public string? GetClipboardText() => null;
+
+        public void SetClipboardText(string text)
         {
         }
 

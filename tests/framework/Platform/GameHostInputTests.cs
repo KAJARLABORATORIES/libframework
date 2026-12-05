@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Numerics;
 using kajarlabs.Framework.Input;
+using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Platform;
 using Microsoft.Extensions.Logging;
 
@@ -345,6 +346,194 @@ public sealed class GameHostInputTests : IDisposable
         Assert.Equal("bravo", Assert.Single(gameB.ObservedEvents).Text);
     }
 
+    [Fact]
+    public void BridgesTextEditingEventsIncludingEmptyCancellationAndFiltersForeignWindowIds()
+    {
+        var backend = new InputTestPlatformBackend(logicalWidth: 800, logicalHeight: 600, pixelWidth: 800, pixelHeight: 600);
+        using var host = new GameHost(createTestOptions(), backend);
+
+        var game = new RecordingInputGame(
+            onLoad: _ =>
+            {
+                backend.EnqueueEvent(new PlatformEvent(
+                    PlatformEventType.TextEditing,
+                    InputTestPlatformBackend.CreatedWindowId + 5,
+                    Input: PlatformInputEvent.TextEditing("ignored", 0, 1)));
+
+                backend.EnqueueEvent(new PlatformEvent(
+                    PlatformEventType.TextEditing,
+                    InputTestPlatformBackend.CreatedWindowId,
+                    Input: PlatformInputEvent.TextEditing("かな", 1, 1)));
+
+                backend.EnqueueEvent(new PlatformEvent(
+                    PlatformEventType.TextEditing,
+                    InputTestPlatformBackend.CreatedWindowId,
+                    Input: PlatformInputEvent.TextEditing(string.Empty, 0, 0)));
+            },
+            onUpdate: (g, _) =>
+            {
+                if (g.ObservedEvents.Count >= 2)
+                    g.Exit();
+            });
+
+        host.Run(game);
+
+        Assert.Equal(2, game.ObservedEvents.Count);
+        Assert.Equal(PlatformInputEventType.TextEditing, game.ObservedEvents[0].Type);
+        Assert.Equal("かな", game.ObservedEvents[0].Text);
+        Assert.Equal(1, game.ObservedEvents[0].EditingStart);
+        Assert.Equal(1, game.ObservedEvents[0].EditingLength);
+
+        Assert.Equal(PlatformInputEventType.TextEditing, game.ObservedEvents[1].Type);
+        Assert.Equal(string.Empty, game.ObservedEvents[1].Text);
+        Assert.Equal(0, game.ObservedEvents[1].EditingStart);
+        Assert.Equal(0, game.ObservedEvents[1].EditingLength);
+    }
+
+    [Fact]
+    public void GameWindowSetTextInputAreaMarshalsToInputThreadAndScalesByHiDpi()
+    {
+        var mainThreadId = Environment.CurrentManagedThreadId;
+        var backend = new InputTestPlatformBackend(logicalWidth: 800, logicalHeight: 600, pixelWidth: 1600, pixelHeight: 1200);
+        using var host = new GameHost(createTestOptions(), backend);
+        var stage = 0;
+
+        var game = new RecordingInputGame(
+            onLoad: g =>
+            {
+                g.Window!.SetTextInputArea(new RectangleF(200f, 300f, 400f, 50f), cursorOffset: 100f);
+            },
+            onUpdate: (g, _) =>
+            {
+                if (stage == 0 && !backend.TextInputAreaCalls.IsEmpty)
+                {
+                    stage = 1;
+                    backend.EnqueueEvent(new PlatformEvent(PlatformEventType.WindowPixelSizeChanged, InputTestPlatformBackend.CreatedWindowId, 1200, 900));
+                }
+                else if (stage == 1 && g.Window!.PixelWidth == 1200)
+                {
+                    stage = 2;
+                    g.Window.SetTextInputArea(new RectangleF(150f, 225f, -10f, 45f), cursorOffset: 30f);
+                }
+                else if (stage == 2 && backend.TextInputAreaCalls.Count >= 2)
+                {
+                    stage = 3;
+                    g.Window!.SetTextInputArea(null);
+                }
+                else if (stage == 3 && backend.TextInputAreaCalls.Count >= 3)
+                {
+                    g.Exit();
+                }
+            });
+
+        host.Run(game);
+
+        var calls = backend.TextInputAreaCalls.ToArray();
+        Assert.Equal(3, calls.Length);
+        Assert.All(calls, c => Assert.Equal(mainThreadId, c.ThreadId));
+
+        // 2x HiDPI: (200, 300, 400, 50) / 2 -> (100, 150, 200, 25), cursor 100 / 2 -> 50
+        Assert.Equal(new RectangleI(100, 150, 200, 25), calls[0].Area);
+        Assert.Equal(50, calls[0].CursorOffset);
+
+        // 1.5x HiDPI: (150, 225, -10->0, 45) / 1.5 -> (100, 150, 0, 30), cursor 30 / 1.5 -> 20
+        Assert.Equal(new RectangleI(100, 150, 0, 30), calls[1].Area);
+        Assert.Equal(20, calls[1].CursorOffset);
+
+        // Reset with null
+        Assert.Null(calls[2].Area);
+        Assert.Equal(0, calls[2].CursorOffset);
+    }
+
+    [Fact]
+    public void GameWindowSetTextInputAreaRejectsNonFiniteInputs()
+    {
+        var backend = new InputTestPlatformBackend(logicalWidth: 800, logicalHeight: 600, pixelWidth: 800, pixelHeight: 600);
+        using var host = new GameHost(createTestOptions(), backend);
+
+        var game = new RecordingInputGame(onLoad: g =>
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => g.Window!.SetTextInputArea(new RectangleF(float.NaN, 0f, 10f, 10f)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => g.Window!.SetTextInputArea(new RectangleF(0f, 0f, float.PositiveInfinity, 10f)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => g.Window!.SetTextInputArea(new RectangleF(0f, 0f, 10f, 10f), float.NaN));
+            g.Exit();
+        });
+
+        host.Run(game);
+    }
+
+    [Fact]
+    public void HeadlessHostInjectTextEditingDeliversCompositionAndCancellation()
+    {
+        using var host = new HeadlessGameHost();
+        var eventsByFrame = new Dictionary<int, PlatformInputEvent[]>();
+
+        host.InjectTextEditing("nihon", start: 2, length: 3);
+
+        var game = new RecordingInputGame(onUpdate: (g, frame) =>
+        {
+            eventsByFrame[frame] = [.. g.CurrentFrameInputEvents];
+
+            if (frame == 1)
+                host.InjectTextEditing(string.Empty);
+        });
+
+        host.RunFrames(game, 3);
+
+        var frame1 = Assert.Single(eventsByFrame[1]);
+        Assert.Equal(PlatformInputEventType.TextEditing, frame1.Type);
+        Assert.Equal("nihon", frame1.Text);
+        Assert.Equal(2, frame1.EditingStart);
+        Assert.Equal(3, frame1.EditingLength);
+
+        var frame2 = Assert.Single(eventsByFrame[2]);
+        Assert.Equal(PlatformInputEventType.TextEditing, frame2.Type);
+        Assert.Equal(string.Empty, frame2.Text);
+        Assert.Equal(0, frame2.EditingStart);
+        Assert.Equal(0, frame2.EditingLength);
+
+        Assert.Empty(eventsByFrame[3]);
+
+        Assert.Throws<ArgumentNullException>(() => host.InjectTextEditing(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => host.InjectTextEditing("ab", start: -1, length: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => host.InjectTextEditing("ab", start: 1, length: 2));
+    }
+
+    [Fact]
+    public void SdlClipboardMarshalsToInputThreadAndWorksDuringLoadWithoutDeadlock()
+    {
+        var mainThreadId = Environment.CurrentManagedThreadId;
+        var backend = new InputTestPlatformBackend(logicalWidth: 640, logicalHeight: 480, pixelWidth: 640, pixelHeight: 480);
+        using var host = new GameHost(createTestOptions(), backend);
+
+        string? readInUpdate = null;
+
+        var game = new RecordingInputGame(
+            onLoad: g =>
+            {
+                // Must not deadlock when called from UpdateThread during Game.Load().
+                Assert.Null(g.Clipboard.GetText());
+                g.Clipboard.SetText("from-load");
+            },
+            onUpdate: (g, frame) =>
+            {
+                if (frame == 1)
+                {
+                    Assert.Equal("from-load", g.Clipboard.GetText());
+                    g.Clipboard.SetText("from-update");
+                    readInUpdate = g.Clipboard.GetText();
+                    g.Exit();
+                }
+            });
+
+        host.Run(game);
+
+        Assert.Equal("from-update", readInUpdate);
+        var calls = backend.ClipboardCalls.ToArray();
+        Assert.NotEmpty(calls);
+        Assert.All(calls, c => Assert.Equal(mainThreadId, c.ThreadId));
+    }
+
     private HostOptions createTestOptions() => new()
     {
         Organization = "kajarlabs",
@@ -417,6 +606,12 @@ public sealed class GameHostInputTests : IDisposable
 
         public ConcurrentQueue<(string Action, int ThreadId)> TextInputCalls { get; } = new();
 
+        public ConcurrentQueue<(RectangleI? Area, int CursorOffset, int ThreadId)> TextInputAreaCalls { get; } = new();
+
+        public ConcurrentQueue<(string Action, int ThreadId)> ClipboardCalls { get; } = new();
+
+        private string? clipboardText;
+
         public void EnqueueEvent(PlatformEvent platformEvent) => events.Enqueue(platformEvent);
 
         public IDisposable InstallLogRouter(ILoggerFactory loggerFactory) => new NoopDisposable();
@@ -459,6 +654,21 @@ public sealed class GameHostInputTests : IDisposable
 
         public void StopTextInput(nint handle)
             => TextInputCalls.Enqueue(("Stop", Environment.CurrentManagedThreadId));
+
+        public void SetTextInputArea(nint handle, RectangleI? area, int cursorOffset)
+            => TextInputAreaCalls.Enqueue((area, cursorOffset, Environment.CurrentManagedThreadId));
+
+        public string? GetClipboardText()
+        {
+            ClipboardCalls.Enqueue(("Get", Environment.CurrentManagedThreadId));
+            return Volatile.Read(ref clipboardText);
+        }
+
+        public void SetClipboardText(string text)
+        {
+            ClipboardCalls.Enqueue(("Set", Environment.CurrentManagedThreadId));
+            Volatile.Write(ref clipboardText, text);
+        }
 
         public bool PollEvent(out PlatformEvent platformEvent) => events.TryDequeue(out platformEvent);
 

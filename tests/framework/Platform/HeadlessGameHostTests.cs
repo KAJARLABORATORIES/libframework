@@ -1,7 +1,10 @@
+using kajarlabs.Framework.DependencyInjection;
 using kajarlabs.Framework.Graphics;
 using kajarlabs.Framework.Graphics.Rendering;
+using kajarlabs.Framework.Input;
 using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Platform;
+using kajarlabs.Framework.Scene;
 using kajarlabs.Framework.Tests.TestUtilities;
 using Microsoft.Extensions.Logging;
 using SDL3;
@@ -9,7 +12,7 @@ using SDL3;
 namespace kajarlabs.Framework.Tests.Platform;
 
 [Collection("SDL")]
-public sealed class HeadlessGameHostTests
+public sealed partial class HeadlessGameHostTests
 {
     [Fact]
     public void UsesDummyVideoDriverAndCreatesNoWindow()
@@ -176,6 +179,74 @@ public sealed class HeadlessGameHostTests
             foreach (var param in method.GetParameters())
                 Assert.NotSame(sdlAssembly, param.ParameterType.Assembly);
         }
+
+        Type[] auditedTypes =
+        [
+            typeof(IClipboard),
+            typeof(GameWindow),
+            typeof(GameHost),
+            typeof(Game),
+            typeof(TextEditingEvent),
+            typeof(ManualInputManager),
+        ];
+
+        foreach (var auditedType in auditedTypes)
+        {
+            foreach (var prop in auditedType.GetProperties())
+                Assert.NotSame(sdlAssembly, prop.PropertyType.Assembly);
+
+            foreach (var method in auditedType.GetMethods())
+            {
+                Assert.NotSame(sdlAssembly, method.ReturnType.Assembly);
+
+                foreach (var param in method.GetParameters())
+                    Assert.NotSame(sdlAssembly, param.ParameterType.Assembly);
+            }
+
+            foreach (var ctor in auditedType.GetConstructors())
+            {
+                foreach (var param in ctor.GetParameters())
+                    Assert.NotSame(sdlAssembly, param.ParameterType.Assembly);
+            }
+        }
+    }
+
+    [Fact]
+    public void HeadlessClipboardRoundTripsAndIsolatesAcrossParallelHosts()
+    {
+        using var hostA = new HeadlessGameHost();
+        using var hostB = new HeadlessGameHost();
+
+        Assert.Null(hostA.Clipboard.GetText());
+        Assert.Null(hostB.Clipboard.GetText());
+
+        Assert.Throws<ArgumentNullException>(() => hostA.Clipboard.SetText(null!));
+
+        hostA.Clipboard.SetText("alpha\n日本語");
+        hostB.Clipboard.SetText("bravo 🚀");
+
+        Assert.Equal("alpha\n日本語", hostA.Clipboard.GetText());
+        Assert.Equal("bravo 🚀", hostB.Clipboard.GetText());
+
+        hostA.Clipboard.SetText(string.Empty);
+        Assert.Equal(string.Empty, hostA.Clipboard.GetText());
+        Assert.Equal("bravo 🚀", hostB.Clipboard.GetText());
+    }
+
+    [Fact]
+    public void GameExposesClipboardAndRegistersIClipboardInDependenciesBeforeLoad()
+    {
+        using var host = new HeadlessGameHost();
+        host.Clipboard.SetText("pre-load-text");
+
+        var game = new ClipboardDiProbeGame();
+        host.RunFrames(game, 1);
+
+        Assert.Same(host.Clipboard, game.Clipboard);
+        Assert.Same(host.Clipboard, game.ResolvedGameClipboard);
+        Assert.Same(host.Clipboard, game.Child.ResolvedClipboard);
+        Assert.Equal("pre-load-text", game.ObservedInitialText);
+        Assert.Equal("updated-by-child", host.Clipboard.GetText());
     }
 
     [Fact]
@@ -445,6 +516,33 @@ public sealed class HeadlessGameHostTests
                 drawObserved.Dispose();
 
             base.Dispose(disposing);
+        }
+    }
+
+    private sealed partial class ClipboardDiProbeGame : Game
+    {
+        [Resolved]
+        public IClipboard ResolvedGameClipboard { get; private set; } = null!;
+
+        public ClipboardProbeChild Child { get; } = new();
+
+        public string? ObservedInitialText { get; private set; }
+
+        protected override void Load()
+        {
+            ObservedInitialText = Clipboard.GetText();
+            Root.Add(Child);
+        }
+    }
+
+    private sealed partial class ClipboardProbeChild : Drawable
+    {
+        [Resolved]
+        public IClipboard ResolvedClipboard { get; private set; } = null!;
+
+        protected override void Load()
+        {
+            ResolvedClipboard.SetText("updated-by-child");
         }
     }
 }

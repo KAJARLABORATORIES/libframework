@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Numerics;
 using kajarlabs.Framework.DependencyInjection;
 using kajarlabs.Framework.Input;
+using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Platform;
 using kajarlabs.Framework.Scene;
 using Microsoft.Extensions.Logging;
@@ -1072,6 +1073,16 @@ public sealed partial class InteractiveInputIntegrationTests : IDisposable
         }
 
         public void StopTextInput(nint handle)
+        {
+        }
+
+        public void SetTextInputArea(nint handle, RectangleI? area, int cursorOffset)
+        {
+        }
+
+        public string? GetClipboardText() => null;
+
+        public void SetClipboardText(string text)
         {
         }
 

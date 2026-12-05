@@ -384,6 +384,7 @@ public sealed class DrawableInputTraversalTests
         Assert.True(target.TriggerEvent(new KeyDownEvent(state, Key.A)));
         Assert.True(target.TriggerEvent(new KeyUpEvent(state, Key.A)));
         Assert.True(target.TriggerEvent(new TextInputEvent(state, "a")));
+        Assert.True(target.TriggerEvent(new TextEditingEvent(state, "ab", 1, 1)));
         Assert.False(target.TriggerEvent(new FocusEvent(state)));
         Assert.False(target.TriggerEvent(new FocusLostEvent(state)));
 
@@ -403,6 +404,7 @@ public sealed class DrawableInputTraversalTests
                 "OnKeyDown",
                 "OnKeyUp",
                 "OnTextInput",
+                "OnTextEditing",
                 "OnFocus",
                 "OnFocusLost",
             ],
@@ -551,6 +553,12 @@ public sealed class DrawableInputTraversalTests
         protected override bool OnTextInput(TextInputEvent e)
         {
             InvokedHandlers.Add(nameof(OnTextInput));
+            return ConsumeEvents;
+        }
+
+        protected override bool OnTextEditing(TextEditingEvent e)
+        {
+            InvokedHandlers.Add(nameof(OnTextEditing));
             return ConsumeEvents;
         }
 

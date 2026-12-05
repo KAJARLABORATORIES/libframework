@@ -318,6 +318,7 @@ using (var phase4Host = new HeadlessGameHost())
     var click = new ClickEvent(inputState, MouseButton.Left, new Vector2(20f, 30f), target);
     var keyDown = new KeyDownEvent(inputState, Key.A, repeat: false, target);
     var textInput = new TextInputEvent(inputState, "A", target);
+    var textEditing = new TextEditingEvent(inputState, "あ", start: 0, length: 1, target: target);
     var focus = new FocusEvent(inputState, previousFocused: null, target: target);
 
     if (!Key.ShiftLeft.IsModifier
@@ -328,6 +329,8 @@ using (var phase4Host = new HeadlessGameHost())
         || click.MouseDownPosition != new Vector2(10f, 20f)
         || keyDown.Key != Key.A
         || textInput.Text != "A"
+        || textEditing.Text != "あ"
+        || textEditing.Length != 1
         || !ReferenceEquals(focus.Target, target))
     {
         throw new InvalidOperationException("Input primitives and UIEvent check failed under NativeAOT.");
@@ -369,12 +372,15 @@ using (var phase4Host = new HeadlessGameHost())
     manualInput.SetWindowFocus(true);
     manualInput.Click(MouseButton.Left, new Vector2(40f, 40f));
     manualInput.PressKey(Key.Enter);
+    manualInput.EditText("ni", 0, 2);
+    manualInput.EditText(string.Empty);
     manualInput.InputText("ok");
 
     if (!smokeButton.IsHovered
         || !smokeButton.HasFocus
         || smokeButton.Clicks != 1
         || smokeButton.Keys != 1
+        || smokeButton.TextEdits != 2
         || smokeButton.TextInputs != 1)
     {
         throw new InvalidOperationException("ManualInputManager / PassThroughInputManager check failed under NativeAOT.");
@@ -419,6 +425,10 @@ using (var phase5Host = new HeadlessGameHost())
         || phase5Game.RotatedTarget.FocusLosses != 1
         || !phase5Game.TextTarget.HasFocus
         || phase5Game.TextTarget.ReceivedText != "aot"
+        || phase5Game.TextTarget.TextEditCount != 2
+        || !ReferenceEquals(phase5Game.Clipboard, phase5Game.ResolvedClipboard)
+        || !ReferenceEquals(phase5Game.Clipboard, phase5Game.TextTarget.ResolvedClipboard)
+        || phase5Game.Clipboard.GetText() != "aot-clip"
         || phase5Game.ActionHandler.ResetPressed != 1
         || phase5Game.ActionHandler.ResetReleased != 1
         || phase5Game.ActionHandler.TabPressed != 1
@@ -660,6 +670,8 @@ internal sealed class SmokeGame : Game
         Loaded = true;
         SawWindow = Window?.IsCreated == true;
         SawRenderer = Renderer is IRenderer && Renderer.Viewport.Width > 0;
+        Window?.SetTextInputArea(new RectangleF(10f, 20f, 120f, 32f), 8f);
+        Window?.SetTextInputArea(null);
 
         // Keep smoke execution silent on machines with active speakers while still exercising
         // MiniaudioBackend initialization (or NullAudioBackend fallback on headless CI).
@@ -1111,6 +1123,8 @@ internal sealed class SmokeInteractiveControl : Drawable
 
     public int TextInputs { get; private set; }
 
+    public int TextEdits { get; private set; }
+
     public override bool AcceptsFocus => true;
 
     protected override bool OnHover(HoverEvent e) => true;
@@ -1132,6 +1146,12 @@ internal sealed class SmokeInteractiveControl : Drawable
     protected override bool OnTextInput(TextInputEvent e)
     {
         TextInputs++;
+        return true;
+    }
+
+    protected override bool OnTextEditing(TextEditingEvent e)
+    {
+        TextEdits++;
         return true;
     }
 }
@@ -1184,6 +1204,9 @@ internal sealed partial class Phase5InputSmokeGame : Game
 
     [Resolved]
     public InputManager ResolvedInputManager { get; private set; } = null!;
+
+    [Resolved]
+    public IClipboard ResolvedClipboard { get; private set; } = null!;
 
     public Phase5SmokeControl RotatedTarget { get; } = new()
     {
@@ -1306,8 +1329,11 @@ internal sealed partial class Phase5InputSmokeGame : Game
                 break;
 
             case 5:
-                // Switch focus to TextTarget, send text and exercise key bindings (chord, single, positional scroll).
+                // Switch focus to TextTarget, exercise IME composition, clipboard, text input, and key bindings.
+                Clipboard.SetText("aot-clip");
                 InputManager.ChangeFocus(TextTarget);
+                headlessHost.InjectTextEditing("aot-ime", 0, 3);
+                headlessHost.InjectTextEditing(string.Empty);
                 headlessHost.InjectTextInput("aot");
                 headlessHost.InjectKeyDown(Key.Tab);
                 headlessHost.InjectKeyUp(Key.Tab);
@@ -1326,6 +1352,9 @@ internal sealed partial class Phase5SmokeControl : Drawable
     [Resolved]
     public InputManager ResolvedInputManager { get; private set; } = null!;
 
+    [Resolved]
+    public IClipboard ResolvedClipboard { get; private set; } = null!;
+
     public bool AllowDrag { get; init; }
 
     public bool RequestsTextInputFlag { get; init; }
@@ -1341,6 +1370,8 @@ internal sealed partial class Phase5SmokeControl : Drawable
     public int FocusLosses { get; private set; }
 
     public string ReceivedText { get; private set; } = string.Empty;
+
+    public int TextEditCount { get; private set; }
 
     public override bool AcceptsFocus => true;
 
@@ -1383,6 +1414,12 @@ internal sealed partial class Phase5SmokeControl : Drawable
     protected override bool OnTextInput(TextInputEvent e)
     {
         ReceivedText += e.Text;
+        return true;
+    }
+
+    protected override bool OnTextEditing(TextEditingEvent e)
+    {
+        TextEditCount++;
         return true;
     }
 }
