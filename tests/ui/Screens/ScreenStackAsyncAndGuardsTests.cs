@@ -51,10 +51,15 @@ public sealed partial class ScreenStackAsyncAndGuardsTests
     [Fact]
     public void HeadlessHostSupportsLoadComponentAsyncPushFlow()
     {
-        using var game = new AsyncHostGame();
+        var ct = TestContext.Current.CancellationToken;
+        using var game = new AsyncHostGame(ct);
         using var host = new HeadlessGameHost();
-        host.RunFrames(game, 50);
 
+        using var watchdog = ct.Register(host.Exit);
+        host.Run(game);
+
+        Assert.NotNull(game.LoadTask);
+        Assert.True(game.LoadTask.IsCompletedSuccessfully);
         Assert.True(game.ChildEntered);
         Assert.Same(game.ChildScreen, game.Stack.CurrentScreen);
     }
@@ -416,29 +421,36 @@ public sealed partial class ScreenStackAsyncAndGuardsTests
 
     private sealed class AsyncHostGame : Game
     {
+        private readonly CancellationToken ct;
+
+        public AsyncHostGame(CancellationToken ct)
+        {
+            this.ct = ct;
+        }
+
         public ScreenStack Stack { get; } = new();
 
         public AsyncRootScreen BaseScreen { get; } = new();
 
         public AsyncChildScreen ChildScreen { get; } = new();
 
-        public bool ChildEntered => ChildScreen.Entered;
+        public Task<AsyncChildScreen>? LoadTask { get; private set; }
 
-        private bool startedPush;
+        public bool ChildEntered => ChildScreen.Entered;
 
         protected override void Load()
         {
             Root.Add(Stack);
             Stack.Push(BaseScreen);
+            LoadTask = BaseScreen.LoadComponentAsync(ChildScreen, BaseScreen.Push, ct);
         }
 
         protected override void Update()
         {
-            if (!startedPush)
-            {
-                startedPush = true;
-                _ = BaseScreen.LoadComponentAsync(ChildScreen, BaseScreen.Push);
-            }
+            if (LoadTask is { IsCompleted: true } && (!LoadTask.IsCompletedSuccessfully || ChildScreen.LoadState == LoadState.Loaded))
+                Exit();
+            else
+                Thread.Sleep(1);
         }
     }
 
@@ -473,8 +485,14 @@ public sealed partial class ScreenStackAsyncAndGuardsTests
                 PushTask = baseScreen.PushAsync(pending, ct);
                 step = 1;
             }
-            else if (step == 1 && started.IsSet)
+            else if (step == 1)
             {
+                if (!started.IsSet)
+                {
+                    Thread.Sleep(1);
+                    return;
+                }
+
                 Root.Remove(stack, disposeImmediately: true);
                 Exit();
             }
