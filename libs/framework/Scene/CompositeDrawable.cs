@@ -222,13 +222,43 @@ public class CompositeDrawable : Drawable
     /// </summary>
     /// <typeparam name="TDrawable">The type of component to load.</typeparam>
     /// <param name="component">The component to load asynchronously.</param>
-    /// <param name="onLoaded">Optional callback invoked on the update thread once loading completes (for example, <see cref="Container{T}.Add"/> or <see cref="AddInternal"/>).</param>
+    /// <param name="onLoaded">Optional callback invoked on the update thread once loading completes (for example, <see cref="Container{T}.Add"/> or <see cref="AddInternal(Drawable)"/>).</param>
     /// <param name="cancellationToken">Optional token used to cancel loading before completion.</param>
     /// <returns>A task that completes on the update thread with <paramref name="component"/> after <paramref name="onLoaded"/> has executed.</returns>
     public Task<TDrawable> LoadComponentAsync<TDrawable>(
         TDrawable component,
         Action<TDrawable>? onLoaded = null,
         CancellationToken cancellationToken = default)
+        where TDrawable : Drawable
+        => loadComponentAsyncCore(component, Dependencies, onLoaded, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously executes <see cref="Drawable.Load()"/> for <paramref name="component"/> off the update thread
+    /// using <paramref name="dependencies"/>, then marshals <paramref name="onLoaded"/>
+    /// back onto the update thread via <see cref="Drawable.Scheduler"/>.
+    /// </summary>
+    /// <typeparam name="TDrawable">The type of component to load.</typeparam>
+    /// <param name="component">The component to load asynchronously.</param>
+    /// <param name="dependencies">The dependency scope used to load <paramref name="component"/>.</param>
+    /// <param name="onLoaded">Optional callback invoked on the update thread once loading completes.</param>
+    /// <param name="cancellationToken">Optional token used to cancel loading before completion.</param>
+    /// <returns>A task that completes on the update thread with <paramref name="component"/> after <paramref name="onLoaded"/> has executed.</returns>
+    protected Task<TDrawable> LoadComponentAsync<TDrawable>(
+        TDrawable component,
+        IReadOnlyDependencyCollection dependencies,
+        Action<TDrawable>? onLoaded = null,
+        CancellationToken cancellationToken = default)
+        where TDrawable : Drawable
+    {
+        ArgumentNullException.ThrowIfNull(dependencies);
+        return loadComponentAsyncCore(component, dependencies, onLoaded, cancellationToken);
+    }
+
+    private Task<TDrawable> loadComponentAsyncCore<TDrawable>(
+        TDrawable component,
+        IReadOnlyDependencyCollection dependencies,
+        Action<TDrawable>? onLoaded,
+        CancellationToken cancellationToken)
         where TDrawable : Drawable
     {
         ArgumentNullException.ThrowIfNull(component);
@@ -246,7 +276,7 @@ public class CompositeDrawable : Drawable
 
         var items = new[] { component };
         Action? invokeOnLoaded = onLoaded is not null ? () => onLoaded(items[0]) : null;
-        return loadComponentsCore(items, invokeOnLoaded, static loaded => loaded[0], cancellationToken);
+        return loadComponentsCore(items, dependencies, invokeOnLoaded, static loaded => loaded[0], cancellationToken);
     }
 
     /// <summary>
@@ -296,13 +326,26 @@ public class CompositeDrawable : Drawable
             return Task.FromResult<IReadOnlyList<TDrawable>>(Array.Empty<TDrawable>());
 
         Action? invokeOnLoaded = onLoaded is not null ? () => onLoaded(items) : null;
-        return loadComponentsCore<TDrawable, IReadOnlyList<TDrawable>>(items, invokeOnLoaded, static loaded => loaded, cancellationToken);
+        return loadComponentsCore<TDrawable, IReadOnlyList<TDrawable>>(items, Dependencies, invokeOnLoaded, static loaded => loaded, cancellationToken);
     }
 
     /// <summary>
     /// Adds a child to <see cref="InternalChildren"/>.
     /// </summary>
     protected void AddInternal(Drawable child)
+        => addInternalCore(child, Dependencies);
+
+    /// <summary>
+    /// Adds a child to <see cref="InternalChildren"/> and loads it against <paramref name="dependencies"/> when
+    /// this composite is already <see cref="LoadState.Ready"/> or <see cref="LoadState.Loaded"/>.
+    /// </summary>
+    protected void AddInternal(Drawable child, IReadOnlyDependencyCollection dependencies)
+    {
+        ArgumentNullException.ThrowIfNull(dependencies);
+        addInternalCore(child, dependencies);
+    }
+
+    private void addInternalCore(Drawable child, IReadOnlyDependencyCollection dependencies)
     {
         ArgumentNullException.ThrowIfNull(child);
         ObjectDisposedException.ThrowIf(IsDisposed || Volatile.Read(ref isDisposingOrDisposed), this);
@@ -321,7 +364,7 @@ public class CompositeDrawable : Drawable
         {
             try
             {
-                child.Load(Dependencies);
+                child.Load(dependencies);
 
                 if (AutoSizeAxes != Axes.None)
                     validateAutoSizeChild(AutoSizeAxes, child);
@@ -704,6 +747,11 @@ public class CompositeDrawable : Drawable
         Invalidate(Invalidation.DrawNode, InvalidationSource.Child);
     }
 
+    /// <summary>
+    /// Determines whether the specified direct <paramref name="child"/> is eligible to acquire or retain input focus.
+    /// </summary>
+    protected internal virtual bool CanChildReceiveFocus(Drawable child) => true;
+
     /// <inheritdoc />
     protected internal override void UpdateClock(IFrameBasedClock? clock)
     {
@@ -772,6 +820,7 @@ public class CompositeDrawable : Drawable
 
     private Task<TResult> loadComponentsCore<TDrawable, TResult>(
         TDrawable[] items,
+        IReadOnlyDependencyCollection dependencies,
         Action? invokeOnLoaded,
         Func<TDrawable[], TResult> resultSelector,
         CancellationToken cancellationToken)
@@ -782,7 +831,7 @@ public class CompositeDrawable : Drawable
             items,
             invokeOnLoaded,
             resultSelector,
-            Dependencies,
+            dependencies,
             cancellationToken);
 
         return pendingLoad.Start();

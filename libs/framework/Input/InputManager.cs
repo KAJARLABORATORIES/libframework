@@ -15,6 +15,7 @@ public class InputManager : Container
     private readonly List<Drawable> hoveredDrawables = [];
     private readonly List<Drawable> newHoveredDrawables = [];
     private readonly List<Drawable> tempTargets = [];
+    private readonly List<Drawable> focusableBuffer = [];
     private readonly HashSet<Drawable> previousHoveredSet = [];
     private readonly HashSet<Drawable> newHoveredSet = [];
     private readonly HashSet<Drawable> hoverBlockingSet = [];
@@ -143,12 +144,24 @@ public class InputManager : Container
     {
         var root = triggerSource ?? this;
 
-        if (!ReferenceEquals(root, this) && !isAttachedToThis(root))
+        if (!ReferenceEquals(root, this) && !canSubtreeReceiveFocus(root))
             return false;
 
         var candidate = findFocusContentionCandidate(root, isRoot: true);
         return candidate is not null && ChangeFocus(candidate);
     }
+
+    /// <summary>
+    /// Moves keyboard focus to the next focusable descendant in deterministic tree order, wrapping around to the first.
+    /// </summary>
+    /// <returns><see langword="true"/> if focus is held by a focusable descendant; otherwise <see langword="false"/>.</returns>
+    public bool MoveFocusForward() => moveFocus(forward: true);
+
+    /// <summary>
+    /// Moves keyboard focus to the previous focusable descendant in deterministic tree order, wrapping around to the last.
+    /// </summary>
+    /// <returns><see langword="true"/> if focus is held by a focusable descendant; otherwise <see langword="false"/>.</returns>
+    public bool MoveFocusBackward() => moveFocus(forward: false);
 
     internal void HandlePlatformInputEvents(IReadOnlyList<PlatformInputEvent> events)
     {
@@ -280,6 +293,7 @@ public class InputManager : Container
             positionalQueue.Clear();
             nonPositionalQueue.Clear();
             tempTargets.Clear();
+            focusableBuffer.Clear();
             boundWindow = null;
         }
 
@@ -366,7 +380,7 @@ public class InputManager : Container
                     var target = positionalQueue[i];
                     downState.MouseDownTargets.Add(target);
 
-                    if (button == MouseButton.Left && focusCandidate is null && target.AcceptsFocus)
+                    if (button == MouseButton.Left && focusCandidate is null && target.AcceptsFocus && canHoldFocus(target))
                         focusCandidate = target;
 
                     if (target.TriggerEvent(downEvent))
@@ -551,6 +565,18 @@ public class InputManager : Container
         {
             if (nonPositionalQueue[i].TriggerEvent(keyDownEvent))
                 return true;
+        }
+
+        if (key == Key.Tab && !UseParentInput)
+        {
+            var effectiveModifiers = CurrentState.Keyboard.Modifiers;
+
+            if ((effectiveModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Super)) == KeyModifiers.None)
+            {
+                return effectiveModifiers.HasFlag(KeyModifiers.Shift)
+                    ? MoveFocusBackward()
+                    : MoveFocusForward();
+            }
         }
 
         return false;
@@ -905,7 +931,34 @@ public class InputManager : Container
             && !target.IsDisposed
             && target.LoadState != LoadState.Loading
             && target.IsPresent
-            && isAttachedToThis(target);
+            && canSubtreeReceiveFocus(target);
+
+    private bool canSubtreeReceiveFocus(Drawable target)
+    {
+        if (IsDisposed || LoadState == LoadState.Loading || !IsPresent)
+            return false;
+
+        var child = target;
+
+        for (var current = target.Parent; current is not null; current = current.Parent)
+        {
+            if (current.IsDisposed || current.LoadState == LoadState.Loading || !current.IsPresent)
+                return false;
+
+            if (current is CompositeDrawable composite && !composite.CanChildReceiveFocus(child))
+                return false;
+
+            if (ReferenceEquals(current, this))
+                return true;
+
+            if (current is InputManager nested && !nested.UseParentInput)
+                return false;
+
+            child = current;
+        }
+
+        return false;
+    }
 
     private bool isAttachedToThis(Drawable target)
     {
@@ -919,6 +972,56 @@ public class InputManager : Container
         }
 
         return false;
+    }
+
+    private bool moveFocus(bool forward)
+    {
+        if (IsDisposed || LoadState == LoadState.Loading || !IsPresent)
+            return false;
+
+        focusableBuffer.Clear();
+        collectFocusables(this, isRoot: true, focusableBuffer);
+
+        if (focusableBuffer.Count == 0)
+            return false;
+
+        var currentIndex = FocusedDrawable is { } focused ? focusableBuffer.IndexOf(focused) : -1;
+        var nextIndex = currentIndex < 0
+            ? (forward ? 0 : focusableBuffer.Count - 1)
+            : forward
+                ? (currentIndex + 1) % focusableBuffer.Count
+                : (currentIndex - 1 + focusableBuffer.Count) % focusableBuffer.Count;
+
+        var nextTarget = focusableBuffer[nextIndex];
+        focusableBuffer.Clear();
+        return ChangeFocus(nextTarget);
+    }
+
+    private void collectFocusables(Drawable current, bool isRoot, List<Drawable> results)
+    {
+        if (current.IsDisposed || current.LoadState == LoadState.Loading || !current.IsPresent)
+            return;
+
+        if (!isRoot && current is InputManager nested && !nested.UseParentInput)
+            return;
+
+        if (!ReferenceEquals(current, this) && current.AcceptsFocus)
+            results.Add(current);
+
+        if (current is CompositeDrawable composite)
+        {
+            var children = composite.InternalChildren;
+
+            for (var i = 0; i < children.Count; i++)
+            {
+                var child = children[i];
+
+                if (!composite.CanChildReceiveFocus(child))
+                    continue;
+
+                collectFocusables(child, isRoot: false, results);
+            }
+        }
     }
 
     private Drawable? findFocusContentionCandidate(Drawable current, bool isRoot)
@@ -935,7 +1038,12 @@ public class InputManager : Container
 
             for (var i = children.Count - 1; i >= 0; i--)
             {
-                var found = findFocusContentionCandidate(children[i], isRoot: false);
+                var child = children[i];
+
+                if (!composite.CanChildReceiveFocus(child))
+                    continue;
+
+                var found = findFocusContentionCandidate(child, isRoot: false);
 
                 if (found is not null)
                     return found;
