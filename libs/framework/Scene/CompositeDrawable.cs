@@ -501,6 +501,14 @@ public class CompositeDrawable : Drawable
     {
     }
 
+    /// <summary>
+    /// Invoked during auto-size computation before child bounds are measured so layout containers
+    /// (such as flow layouts) can position children using the non-auto-sized dimensions.
+    /// </summary>
+    protected virtual void UpdateLayoutBeforeAutoSize()
+    {
+    }
+
     /// <inheritdoc />
     protected override Vector2 ComputeDrawSize()
     {
@@ -521,6 +529,8 @@ public class CompositeDrawable : Drawable
 
         try
         {
+            UpdateLayoutBeforeAutoSize();
+
             var maxRight = 0f;
             var maxBottom = 0f;
             var hasPresentChild = false;
