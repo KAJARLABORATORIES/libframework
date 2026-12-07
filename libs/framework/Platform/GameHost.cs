@@ -40,6 +40,7 @@ public partial class GameHost : IDisposable
     private int exitRequested;
     private int exitingNotified;
     private int inEventWatch;
+    private int inUpdateInitialize;
     private bool isRunning;
     private bool disposed;
 
@@ -62,7 +63,12 @@ public partial class GameHost : IDisposable
     {
     }
 
-    internal GameHost(HostOptions? options, IPlatformBackend backend, IGpuBackend? gpuBackend, IAudioBackend? audioBackend)
+    internal GameHost(
+        HostOptions? options,
+        IPlatformBackend backend,
+        IGpuBackend? gpuBackend,
+        IAudioBackend? audioBackend,
+        IClipboard? clipboard = null)
     {
         ArgumentNullException.ThrowIfNull(backend);
 
@@ -102,6 +108,7 @@ public partial class GameHost : IDisposable
         audioThread = new HostAudioThread(this);
         updateThread = new HostUpdateThread(this);
         drawThread = new HostDrawThread(this);
+        Clipboard = clipboard ?? new SdlClipboard(this, backend, inputThread);
         Audio = new AudioManager(audioThread, audioBackend, loggerFactory.CreateLogger<AudioManager>());
 
         inputThread.ExceptionThrown += onThreadException;
@@ -148,9 +155,16 @@ public partial class GameHost : IDisposable
     public AudioManager Audio { get; }
 
     /// <summary>
+    /// Gets the clipboard owned by this host.
+    /// </summary>
+    public IClipboard Clipboard { get; }
+
+    /// <summary>
     /// Gets the thread runner coordinating the <c>Input</c>, <c>Audio</c>, <c>Update</c>, and <c>Draw</c> threads.
     /// </summary>
     public GameThreadRunner Threads { get; }
+
+    internal bool IsInUpdateInitialize => Volatile.Read(ref inUpdateInitialize) != 0;
 
     /// <summary>
     /// Gets a value indicating whether the host is currently running.
@@ -601,6 +615,15 @@ public partial class GameHost : IDisposable
                     }
                     break;
 
+                case PlatformEventType.TextEditing:
+                    if (isTargetedAtActiveWindow(platformEvent.WindowId)
+                        && platformEvent.Input.Text is not null)
+                    {
+                        var textEditing = platformEvent.Input;
+                        EnqueueInputEvent(in textEditing);
+                    }
+                    break;
+
                 default:
                     Window?.ProcessEvent(in platformEvent);
                     break;
@@ -762,8 +785,17 @@ public partial class GameHost : IDisposable
 
         protected override void OnInitialize()
         {
-            host.activeGame?.InvokeLoad();
-            host.OnUpdateInitialize();
+            Volatile.Write(ref host.inUpdateInitialize, 1);
+
+            try
+            {
+                host.activeGame?.InvokeLoad();
+                host.OnUpdateInitialize();
+            }
+            finally
+            {
+                Volatile.Write(ref host.inUpdateInitialize, 0);
+            }
         }
 
         protected override void OnNewFrame()

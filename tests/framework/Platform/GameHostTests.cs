@@ -916,6 +916,16 @@ public sealed partial class GameHostTests : IDisposable
         {
         }
 
+        public void SetTextInputArea(nint handle, RectangleI? area, int cursorOffset)
+        {
+        }
+
+        public string? GetClipboardText() => null;
+
+        public void SetClipboardText(string text)
+        {
+        }
+
         public bool PollEvent(out PlatformEvent platformEvent)
         {
             PollEventThreadIds.Enqueue(Environment.CurrentManagedThreadId);

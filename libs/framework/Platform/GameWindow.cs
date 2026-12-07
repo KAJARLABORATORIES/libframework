@@ -1,4 +1,5 @@
 using System.Numerics;
+using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Threading;
 
 namespace kajarlabs.Framework.Platform;
@@ -10,6 +11,7 @@ public sealed class GameWindow
 {
     private readonly IPlatformBackend backend;
     private readonly Scheduler inputScheduler;
+    private readonly Action syncTextInputAreaAction;
     private readonly Lock stateLock = new();
 
     private nint handle;
@@ -22,6 +24,10 @@ public sealed class GameWindow
     private bool isMouseInside;
     private bool textInputRequested;
     private bool isTextInputActive;
+    private RectangleF? requestedTextInputArea;
+    private float requestedTextInputCursorOffset;
+    private bool textInputAreaDirty;
+    private bool textInputAreaScheduled;
 
     internal GameWindow(
         IPlatformBackend backend,
@@ -38,6 +44,7 @@ public sealed class GameWindow
 
         this.backend = backend;
         this.inputScheduler = inputScheduler;
+        syncTextInputAreaAction = syncTextInputAreaIfCreated;
         this.title = title;
         this.width = width;
         this.height = height;
@@ -174,6 +181,59 @@ public sealed class GameWindow
     /// </summary>
     public void StopTextInput() => setTextInputRequested(false);
 
+    /// <summary>
+    /// Sets the OS IME text input candidate area in viewport (screen-space pixel) coordinates,
+    /// converting to logical window coordinates to account for HiDPI scaling, or clears the area
+    /// when <paramref name="area"/> is <see langword="null"/>. Safe to call from any thread.
+    /// </summary>
+    /// <param name="area">
+    /// The text input area in viewport coordinates, or <see langword="null"/> to reset the area.
+    /// </param>
+    /// <param name="cursorOffset">
+    /// Horizontal cursor offset relative to <paramref name="area"/>'s left edge in viewport coordinates.
+    /// Ignored when <paramref name="area"/> is <see langword="null"/>.
+    /// </param>
+    public void SetTextInputArea(RectangleF? area, float cursorOffset = 0f)
+    {
+        if (area is { } rect)
+        {
+            if (!float.IsFinite(rect.X) || !float.IsFinite(rect.Y) || !float.IsFinite(rect.Width) || !float.IsFinite(rect.Height))
+                throw new ArgumentOutOfRangeException(nameof(area), area, "Text input area coordinates and dimensions must be finite numbers.");
+
+            if (!float.IsFinite(cursorOffset))
+                throw new ArgumentOutOfRangeException(nameof(cursorOffset), cursorOffset, "Cursor offset must be a finite number.");
+        }
+        else
+        {
+            cursorOffset = 0f;
+        }
+
+        nint currentHandle;
+        var shouldSchedule = false;
+
+        lock (stateLock)
+        {
+            requestedTextInputArea = area;
+            requestedTextInputCursorOffset = cursorOffset;
+            textInputAreaDirty = true;
+            currentHandle = handle;
+
+            if (currentHandle != nint.Zero && !inputScheduler.IsCurrentThread && !textInputAreaScheduled)
+            {
+                textInputAreaScheduled = true;
+                shouldSchedule = true;
+            }
+        }
+
+        if (currentHandle != nint.Zero)
+        {
+            if (inputScheduler.IsCurrentThread)
+                syncTextInputAreaIfCreated();
+            else if (shouldSchedule)
+                inputScheduler.Add(syncTextInputAreaAction);
+        }
+    }
+
     internal Vector2 GetViewportScale()
     {
         var logicalWidth = Volatile.Read(ref width);
@@ -187,6 +247,21 @@ public sealed class GameWindow
     }
 
     internal Vector2 ScaleToViewport(Vector2 logicalValue) => logicalValue * GetViewportScale();
+
+    internal (RectangleI? Area, int CursorOffset) ConvertTextInputAreaToLogical(RectangleF? viewportArea, float viewportCursorOffset)
+    {
+        if (viewportArea is not { } rect)
+            return (null, 0);
+
+        var scale = GetViewportScale();
+        var logicalX = (int)MathF.Round(rect.X / scale.X, MidpointRounding.AwayFromZero);
+        var logicalY = (int)MathF.Round(rect.Y / scale.Y, MidpointRounding.AwayFromZero);
+        var logicalWidth = Math.Max(0, (int)MathF.Round(rect.Width / scale.X, MidpointRounding.AwayFromZero));
+        var logicalHeight = Math.Max(0, (int)MathF.Round(rect.Height / scale.Y, MidpointRounding.AwayFromZero));
+        var logicalCursor = (int)MathF.Round(viewportCursorOffset / scale.X, MidpointRounding.AwayFromZero);
+
+        return (new RectangleI(logicalX, logicalY, logicalWidth, logicalHeight), logicalCursor);
+    }
 
     internal void Create(bool resizable)
     {
@@ -210,6 +285,9 @@ public sealed class GameWindow
         backend.GetWindowSize(createdHandle, out var actualWidth, out var actualHeight);
         var hasPixelSize = backend.GetWindowPixelSize(createdHandle, out var actualPixelWidth, out var actualPixelHeight);
         bool startTextOnCreate;
+        bool applyAreaOnCreate;
+        RectangleF? initialArea = null;
+        var initialCursor = 0f;
 
         lock (stateLock)
         {
@@ -232,10 +310,26 @@ public sealed class GameWindow
 
             if (startTextOnCreate)
                 Volatile.Write(ref isTextInputActive, true);
+
+            applyAreaOnCreate = textInputAreaDirty;
+
+            if (applyAreaOnCreate)
+            {
+                initialArea = requestedTextInputArea;
+                initialCursor = requestedTextInputCursorOffset;
+                textInputAreaDirty = false;
+                textInputAreaScheduled = false;
+            }
         }
 
         if (startTextOnCreate)
             backend.StartTextInput(createdHandle);
+
+        if (applyAreaOnCreate)
+        {
+            var (logicalArea, logicalCursor) = ConvertTextInputAreaToLogical(initialArea, initialCursor);
+            backend.SetTextInputArea(createdHandle, logicalArea, logicalCursor);
+        }
     }
 
     internal void Destroy()
@@ -248,6 +342,10 @@ public sealed class GameWindow
             handleToDestroy = handle;
             shouldStopTextInput = textInputRequested || isTextInputActive;
             textInputRequested = false;
+            requestedTextInputArea = null;
+            requestedTextInputCursorOffset = 0f;
+            textInputAreaDirty = false;
+            textInputAreaScheduled = false;
             Volatile.Write(ref isTextInputActive, false);
             Volatile.Write(ref hasFocus, false);
             Volatile.Write(ref isMouseInside, false);
@@ -358,6 +456,29 @@ public sealed class GameWindow
             backend.StartTextInput(currentHandle);
         else
             backend.StopTextInput(currentHandle);
+    }
+
+    private void syncTextInputAreaIfCreated()
+    {
+        nint currentHandle;
+        RectangleF? viewportArea;
+        float viewportCursor;
+
+        lock (stateLock)
+        {
+            textInputAreaScheduled = false;
+            currentHandle = handle;
+
+            if (currentHandle == nint.Zero || !textInputAreaDirty)
+                return;
+
+            viewportArea = requestedTextInputArea;
+            viewportCursor = requestedTextInputCursorOffset;
+            textInputAreaDirty = false;
+        }
+
+        var (logicalArea, logicalCursor) = ConvertTextInputAreaToLogical(viewportArea, viewportCursor);
+        backend.SetTextInputArea(currentHandle, logicalArea, logicalCursor);
     }
 
     private void applyTitleIfCreated(string newTitle)

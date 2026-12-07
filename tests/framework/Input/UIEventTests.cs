@@ -130,6 +130,23 @@ public sealed class UIEventTests
         Assert.Equal("abc", text.Text);
         Assert.Throws<ArgumentNullException>(() => new TextInputEvent(state, null!));
 
+        var editing = new TextEditingEvent(state, "かんじ", start: 1, length: 2, target: second);
+        Assert.Equal("かんじ", editing.Text);
+        Assert.Equal(1, editing.Start);
+        Assert.Equal(2, editing.Length);
+        Assert.Same(second, editing.Target);
+
+        var cancelEditing = new TextEditingEvent(state, string.Empty);
+        Assert.Equal(string.Empty, cancelEditing.Text);
+        Assert.Equal(0, cancelEditing.Start);
+        Assert.Equal(0, cancelEditing.Length);
+
+        Assert.Throws<ArgumentNullException>(() => new TextEditingEvent(state, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextEditingEvent(state, "abc", start: -1, length: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextEditingEvent(state, "abc", start: 4, length: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextEditingEvent(state, "abc", start: 1, length: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextEditingEvent(state, "abc", start: 2, length: 2));
+
         var focus = new FocusEvent(state, previousFocused: first, target: second);
         Assert.Same(first, focus.PreviousFocused);
         Assert.Same(second, focus.Target);

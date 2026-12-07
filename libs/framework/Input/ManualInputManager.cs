@@ -114,6 +114,16 @@ public class ManualInputManager : PassThroughInputManager
     }
 
     /// <summary>
+    /// Synchronously delivers an IME text composition event (pass an empty <paramref name="text"/> to cancel composition).
+    /// </summary>
+    public void EditText(string text, int start = 0, int length = 0)
+    {
+        var inputEvent = PlatformInputEvent.TextEditing(text, start, length);
+        BeginInputFrame();
+        HandlePlatformInputEvent(in inputEvent);
+    }
+
+    /// <summary>
     /// Synchronously updates window focus state, releasing focus, drags, and held keys when focus is lost.
     /// </summary>
     public void SetWindowFocus(bool hasFocus)

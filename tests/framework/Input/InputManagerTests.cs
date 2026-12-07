@@ -427,6 +427,66 @@ public sealed class InputManagerTests
         Assert.Equal(1, isolatedChild.ClickCount);
     }
 
+    [Fact]
+    public void EditTextDispatchesToFocusedDrawableFallsBackToNonPositionalQueueAndPropagatesThroughPassThrough()
+    {
+        using var manager = new ManualInputManager { Size = new Vector2(400f, 300f) };
+        using var focused = new TestInputDrawable("focused")
+        {
+            Position = new Vector2(10f, 10f),
+            Size = new Vector2(100f, 50f),
+            AcceptsFocusFlag = true,
+            HandleNonPositional = true,
+            ConsumeTextEditing = true,
+        };
+        using var nonPositional = new TestInputDrawable("nonPositional")
+        {
+            Position = new Vector2(200f, 10f),
+            Size = new Vector2(100f, 50f),
+            HandleNonPositional = true,
+            ConsumeTextEditing = true,
+        };
+
+        manager.AddRange([focused, nonPositional]);
+        Assert.True(manager.ChangeFocus(focused));
+
+        manager.EditText("かんじ", start: 1, length: 2);
+        Assert.Equal(1, focused.TextEditingCount);
+        Assert.Equal("かんじ", focused.LastTextEditing?.Text);
+        Assert.Equal(1, focused.LastTextEditing?.Start);
+        Assert.Equal(2, focused.LastTextEditing?.Length);
+        Assert.Equal(0, nonPositional.TextEditingCount);
+
+        // Unconsumed event falls back to non-positional queue.
+        focused.ConsumeTextEditing = false;
+        manager.EditText(string.Empty);
+        Assert.Equal(2, focused.TextEditingCount);
+        Assert.Equal(string.Empty, focused.LastTextEditing?.Text);
+        Assert.Equal(1, nonPositional.TextEditingCount);
+        Assert.Equal(string.Empty, nonPositional.LastTextEditing?.Text);
+
+        // PassThroughInputManager forwards TextEditing to nested focused drawable.
+        using var root = new ManualInputManager { Size = new Vector2(400f, 300f) };
+        using var passThrough = new PassThroughInputManager { Size = new Vector2(400f, 300f) };
+        using var nested = new TestInputDrawable("nested")
+        {
+            Size = new Vector2(100f, 50f),
+            AcceptsFocusFlag = true,
+            ConsumeTextEditing = true,
+        };
+        passThrough.Add(nested);
+        root.Add(passThrough);
+
+        root.Click(MouseButton.Left, new Vector2(20f, 20f));
+        root.EditText("あ", start: 0, length: 1);
+
+        Assert.Equal(1, nested.TextEditingCount);
+        Assert.Equal("あ", nested.LastTextEditing?.Text);
+
+        Assert.Throws<ArgumentNullException>(() => manager.EditText(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => manager.EditText("abc", start: 4, length: 0));
+    }
+
     private sealed class ScrollableContainer : Container
     {
         public bool ConsumeScroll { get; set; }
@@ -575,10 +635,23 @@ public sealed class InputManagerTests
             return false;
         }
 
+        public bool ConsumeTextEditing { get; set; }
+
+        public int TextEditingCount { get; private set; }
+
+        public TextEditingEvent? LastTextEditing { get; private set; }
+
         protected override bool OnTextInput(TextInputEvent e)
         {
             TextInputCount++;
             return ConsumeTextInput;
+        }
+
+        protected override bool OnTextEditing(TextEditingEvent e)
+        {
+            TextEditingCount++;
+            LastTextEditing = e;
+            return ConsumeTextEditing;
         }
 
         protected override void OnFocus(FocusEvent e) => log?.Add($"{name}:Focus");

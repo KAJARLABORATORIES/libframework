@@ -272,6 +272,164 @@ public sealed class SdlPlatformBackendInputTests
         }
     }
 
+    [Fact]
+    public void TranslatesTextEditingImmediatelyDecodingUtf8NativePointer()
+    {
+        const string expected_text = "にほんご";
+        var nativeUtf8 = Marshal.StringToCoTaskMemUTF8(expected_text);
+        PlatformEvent translated;
+
+        try
+        {
+            var sdlEvent = new SDL.Event
+            {
+                Type = (uint)SDL.EventType.TextEditing,
+                Edit = new SDL.TextEditingEvent
+                {
+                    Type = SDL.EventType.TextEditing,
+                    WindowID = 15,
+                    Text = nativeUtf8,
+                    Start = 1,
+                    Length = 2,
+                },
+            };
+
+            translated = SdlPlatformBackend.TranslateSdlEvent(in sdlEvent);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(nativeUtf8);
+        }
+
+        Assert.Equal(PlatformEventType.TextEditing, translated.Type);
+        Assert.Equal(15u, translated.WindowId);
+        Assert.Equal(PlatformInputEventType.TextEditing, translated.Input.Type);
+        Assert.Equal(expected_text, translated.Input.Text);
+        Assert.Equal(1, translated.Input.EditingStart);
+        Assert.Equal(2, translated.Input.EditingLength);
+    }
+
+    [Fact]
+    public void TranslatesTextEditingSurrogatePairsFromCodePointsToUtf16()
+    {
+        const string expected_text = "😀a😀b";
+        var nativeUtf8 = Marshal.StringToCoTaskMemUTF8(expected_text);
+        PlatformEvent translated;
+
+        try
+        {
+            var sdlEvent = new SDL.Event
+            {
+                Type = (uint)SDL.EventType.TextEditing,
+                Edit = new SDL.TextEditingEvent
+                {
+                    Type = SDL.EventType.TextEditing,
+                    WindowID = 4,
+                    Text = nativeUtf8,
+                    Start = 1,
+                    Length = 2,
+                },
+            };
+
+            translated = SdlPlatformBackend.TranslateSdlEvent(in sdlEvent);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(nativeUtf8);
+        }
+
+        Assert.Equal(PlatformEventType.TextEditing, translated.Type);
+        Assert.Equal(expected_text, translated.Input.Text);
+        Assert.Equal(2, translated.Input.EditingStart);
+        Assert.Equal(3, translated.Input.EditingLength);
+        Assert.Equal("a😀", translated.Input.Text!.Substring(translated.Input.EditingStart, translated.Input.EditingLength));
+    }
+
+    [Theory]
+    [InlineData("abc", -1, -1, 0, 0)]
+    [InlineData("abc", -5, 2, 0, 2)]
+    [InlineData("abc", 2, 10, 2, 1)]
+    [InlineData("abc", 99, 5, 3, 0)]
+    [InlineData("abc", 1, int.MaxValue, 1, 2)]
+    [InlineData("😀a", 1, int.MaxValue, 2, 1)]
+    public void NormalizesOutOfRangeTextEditingStartAndLength(
+        string text,
+        int rawStart,
+        int rawLength,
+        int expectedStart,
+        int expectedLength)
+    {
+        var nativeUtf8 = Marshal.StringToCoTaskMemUTF8(text);
+
+        try
+        {
+            var sdlEvent = new SDL.Event
+            {
+                Type = (uint)SDL.EventType.TextEditing,
+                Edit = new SDL.TextEditingEvent
+                {
+                    Type = SDL.EventType.TextEditing,
+                    WindowID = 3,
+                    Text = nativeUtf8,
+                    Start = rawStart,
+                    Length = rawLength,
+                },
+            };
+
+            var translated = SdlPlatformBackend.TranslateSdlEvent(in sdlEvent);
+
+            Assert.Equal(PlatformEventType.TextEditing, translated.Type);
+            Assert.Equal(text, translated.Input.Text);
+            Assert.Equal(expectedStart, translated.Input.EditingStart);
+            Assert.Equal(expectedLength, translated.Input.EditingLength);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(nativeUtf8);
+        }
+    }
+
+    [Fact]
+    public void EmptyOrNullTextEditingTranslatesToEmptyCompositionCancellation()
+    {
+        var emptyPtr = Marshal.StringToCoTaskMemUTF8(string.Empty);
+
+        try
+        {
+            var nullEvent = new SDL.Event
+            {
+                Type = (uint)SDL.EventType.TextEditing,
+                Edit = new SDL.TextEditingEvent { Type = SDL.EventType.TextEditing, WindowID = 7, Text = nint.Zero, Start = 3, Length = 2 },
+            };
+
+            var emptyEvent = new SDL.Event
+            {
+                Type = (uint)SDL.EventType.TextEditing,
+                Edit = new SDL.TextEditingEvent { Type = SDL.EventType.TextEditing, WindowID = 8, Text = emptyPtr, Start = -1, Length = -1 },
+            };
+
+            var translatedNull = SdlPlatformBackend.TranslateSdlEvent(in nullEvent);
+            Assert.Equal(PlatformEventType.TextEditing, translatedNull.Type);
+            Assert.Equal(7u, translatedNull.WindowId);
+            Assert.Equal(PlatformInputEventType.TextEditing, translatedNull.Input.Type);
+            Assert.Equal(string.Empty, translatedNull.Input.Text);
+            Assert.Equal(0, translatedNull.Input.EditingStart);
+            Assert.Equal(0, translatedNull.Input.EditingLength);
+
+            var translatedEmpty = SdlPlatformBackend.TranslateSdlEvent(in emptyEvent);
+            Assert.Equal(PlatformEventType.TextEditing, translatedEmpty.Type);
+            Assert.Equal(8u, translatedEmpty.WindowId);
+            Assert.Equal(PlatformInputEventType.TextEditing, translatedEmpty.Input.Type);
+            Assert.Equal(string.Empty, translatedEmpty.Input.Text);
+            Assert.Equal(0, translatedEmpty.Input.EditingStart);
+            Assert.Equal(0, translatedEmpty.Input.EditingLength);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(emptyPtr);
+        }
+    }
+
     [Theory]
     [InlineData(SDL.EventType.WindowFocusGained, PlatformEventType.WindowFocusGained, PlatformInputEventType.WindowFocusGained)]
     [InlineData(SDL.EventType.WindowFocusLost, PlatformEventType.WindowFocusLost, PlatformInputEventType.WindowFocusLost)]

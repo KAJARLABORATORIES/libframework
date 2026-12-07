@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Numerics;
 using kajarlabs.Framework.DependencyInjection;
 using kajarlabs.Framework.Input;
+using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Platform;
 using kajarlabs.Framework.Scene;
 using Microsoft.Extensions.Logging;
@@ -50,6 +51,19 @@ public sealed partial class HeadlessInputIntegrationTests : IDisposable
         Assert.True(game.TextBox.HasFocus);
         Assert.Equal("hi", game.TextBox.ReceivedText);
         Assert.Equal(0, game.ClippedChild.ClickCount);
+    }
+
+    [Fact]
+    public void HeadlessHostInjectTextEditingFlowsToFocusedDrawableAndSupportsCancellation()
+    {
+        using var host = new HeadlessGameHost();
+        using var game = new TextEditingIntegrationGame(host);
+
+        host.RunFrames(game, 5);
+
+        Assert.True(game.TextBox.HasFocus);
+        Assert.Equal(["ni:0:2", "nihon:2:3", ":0:0"], game.TextBox.EditingHistory);
+        Assert.Equal("日本", game.TextBox.ReceivedText);
     }
 
     [Fact]
@@ -220,6 +234,8 @@ public sealed partial class HeadlessInputIntegrationTests : IDisposable
 
         public string ReceivedText { get; private set; } = string.Empty;
 
+        public List<string> EditingHistory { get; } = [];
+
         public override bool AcceptsFocus => AcceptsFocusFlag;
 
         public override bool RequestsTextInput => RequestsTextInputFlag;
@@ -258,6 +274,55 @@ public sealed partial class HeadlessInputIntegrationTests : IDisposable
         {
             ReceivedText += e.Text;
             return true;
+        }
+
+        protected override bool OnTextEditing(TextEditingEvent e)
+        {
+            EditingHistory.Add($"{e.Text}:{e.Start}:{e.Length}");
+            return true;
+        }
+    }
+
+    private sealed class TextEditingIntegrationGame : Game
+    {
+        private readonly HeadlessGameHost headlessHost;
+        private int frame;
+
+        public TextEditingIntegrationGame(HeadlessGameHost headlessHost)
+        {
+            this.headlessHost = headlessHost;
+        }
+
+        public ProbeControl TextBox { get; } = new()
+        {
+            Position = new Vector2(10f, 10f),
+            Size = new Vector2(200f, 40f),
+            AcceptsFocusFlag = true,
+            RequestsTextInputFlag = true,
+        };
+
+        protected override void Load() => Root.Add(TextBox);
+
+        protected override void Update()
+        {
+            frame++;
+
+            switch (frame)
+            {
+                case 1:
+                    InputManager.ChangeFocus(TextBox);
+                    headlessHost.InjectTextEditing("ni", start: 0, length: 2);
+                    break;
+
+                case 2:
+                    headlessHost.InjectTextEditing("nihon", start: 2, length: 3);
+                    break;
+
+                case 3:
+                    headlessHost.InjectTextEditing(string.Empty);
+                    headlessHost.InjectTextInput("日本");
+                    break;
+            }
         }
     }
 
@@ -309,6 +374,16 @@ public sealed partial class HeadlessInputIntegrationTests : IDisposable
         public void StartTextInput(nint handle) => TextInputEvents.Enqueue("Start");
 
         public void StopTextInput(nint handle) => TextInputEvents.Enqueue("Stop");
+
+        public void SetTextInputArea(nint handle, RectangleI? area, int cursorOffset)
+        {
+        }
+
+        public string? GetClipboardText() => null;
+
+        public void SetClipboardText(string text)
+        {
+        }
 
         public bool PollEvent(out PlatformEvent platformEvent) => events.TryDequeue(out platformEvent);
 

@@ -139,6 +139,17 @@ public class PassThroughInputManager : InputManager
     }
 
     /// <inheritdoc />
+    protected override bool OnTextEditing(TextEditingEvent e)
+    {
+        if (!base.UseParentInput)
+            return false;
+
+        receivedEventThisFrame = true;
+        SyncWindowFocusFromParent(e.CurrentState.WindowHasFocus);
+        return HandlePlatformInputEvent(PlatformInputEvent.TextEditing(e.Text, e.Start, e.Length));
+    }
+
+    /// <inheritdoc />
     protected override void UpdateAfterChildren()
     {
         if (base.UseParentInput && !receivedEventThisFrame)

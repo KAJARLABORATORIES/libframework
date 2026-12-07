@@ -92,6 +92,11 @@ public class Game : IDisposable
     public AudioManager Audio => Host.Audio;
 
     /// <summary>
+    /// Gets the clipboard owned by the host.
+    /// </summary>
+    public IClipboard Clipboard => Host.Clipboard;
+
+    /// <summary>
     /// Gets the root <see cref="CompositeResourceProvider"/> for this game. Subclasses may register embedded or
     /// disk resource providers before or during <see cref="Load"/>.
     /// </summary>
@@ -209,6 +214,7 @@ public class Game : IDisposable
             rootDependencies.Cache(Renderer);
             rootDependencies.Cache(Audio);
             rootDependencies.Cache(Storage);
+            rootDependencies.Cache(Clipboard);
             rootDependencies.Cache(LoggerFactory);
             rootDependencies.Cache(InputManager);
             rootDependencies.Cache<IResourceProvider>(Resources);
