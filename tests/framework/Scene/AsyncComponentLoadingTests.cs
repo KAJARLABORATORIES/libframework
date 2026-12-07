@@ -772,6 +772,52 @@ public sealed partial class AsyncComponentLoadingTests
         }
     }
 
+    [Fact]
+    public void ScopedAddInternalAndLoadComponentAsyncUseExplicitDependencyCollection()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var parent = new ScopedLoaderComposite();
+        var rootDeps = new DependencyCollection();
+        rootDeps.Cache<ITestService>(new TestService("root-service"));
+        parent.Load(rootDeps);
+        Assert.True(parent.UpdateSubTree());
+
+        var childDeps = new DependencyCollection(rootDeps);
+        childDeps.Cache<ITestService>(new TestService("scoped-service"));
+
+        var syncChild = new ScopedDependencyProbe();
+        parent.AddWithScope(syncChild, childDeps);
+        Assert.Equal("scoped-service", syncChild.ResolvedService.Name);
+
+        var asyncChild = new ScopedDependencyProbe();
+        var asyncTask = parent.LoadAsyncWithScope(asyncChild, childDeps, loaded => parent.AddWithScope(loaded, childDeps), ct);
+        var loadedAsync = pumpUntilCompleted(parent, asyncTask, ct);
+
+        Assert.Same(asyncChild, loadedAsync);
+        Assert.Equal("scoped-service", asyncChild.ResolvedService.Name);
+        Assert.Equal(LoadState.Loaded, asyncChild.LoadState);
+    }
+
+    private sealed class ScopedLoaderComposite : Container
+    {
+        public void AddWithScope(Drawable child, IReadOnlyDependencyCollection dependencies)
+            => AddInternal(child, dependencies);
+
+        public Task<TDrawable> LoadAsyncWithScope<TDrawable>(
+            TDrawable component,
+            IReadOnlyDependencyCollection dependencies,
+            Action<TDrawable>? onLoaded = null,
+            CancellationToken cancellationToken = default)
+            where TDrawable : Drawable
+            => LoadComponentAsync(component, dependencies, onLoaded, cancellationToken);
+    }
+
+    private sealed partial class ScopedDependencyProbe : Drawable
+    {
+        [Resolved]
+        public ITestService ResolvedService { get; private set; } = null!;
+    }
+
     private sealed partial class ServiceConsumerDrawable : Drawable
     {
         [Resolved]

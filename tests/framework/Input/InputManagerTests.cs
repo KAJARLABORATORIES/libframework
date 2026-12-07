@@ -487,6 +487,108 @@ public sealed class InputManagerTests
         Assert.Throws<ArgumentOutOfRangeException>(() => manager.EditText("abc", start: 4, length: 0));
     }
 
+    [Fact]
+    public void FocusTraversalFollowsTreeOrderWrapsAndRespectsCompositeFocusScoping()
+    {
+        using var manager = new ManualInputManager { Size = new Vector2(400f, 300f) };
+        var transitionLog = new List<string>();
+
+        using var first = new TestInputDrawable("first", transitionLog)
+        {
+            Size = new Vector2(40f, 40f),
+            AcceptsFocusFlag = true,
+        };
+        using var nested = new FocusScopingComposite();
+        using var second = new TestInputDrawable("second", transitionLog)
+        {
+            Size = new Vector2(40f, 40f),
+            AcceptsFocusFlag = true,
+        };
+        using var blocked = new TestInputDrawable("blocked", transitionLog)
+        {
+            Size = new Vector2(40f, 40f),
+            AcceptsFocusFlag = true,
+            RequestsFocusFlag = true,
+        };
+        using var hidden = new TestInputDrawable("hidden", transitionLog)
+        {
+            Size = new Vector2(40f, 40f),
+            AcceptsFocusFlag = true,
+            Alpha = 0f,
+        };
+        using var third = new TestInputDrawable("third", transitionLog)
+        {
+            Size = new Vector2(40f, 40f),
+            AcceptsFocusFlag = true,
+        };
+
+        nested.BlockedChild = blocked;
+        nested.AddChild(second);
+        nested.AddChild(blocked);
+        nested.AddChild(hidden);
+
+        manager.Add(first);
+        manager.Add(nested);
+        manager.Add(third);
+
+        // Unhandled Tab cycles forward in deterministic tree order, skipping blocked & non-present children.
+        Assert.True(manager.MoveFocusForward());
+        Assert.Same(first, manager.FocusedDrawable);
+
+        manager.PressKey(Key.Tab);
+        manager.ReleaseKey(Key.Tab);
+        Assert.Same(second, manager.FocusedDrawable);
+
+        manager.PressKey(Key.Tab);
+        manager.ReleaseKey(Key.Tab);
+        Assert.Same(third, manager.FocusedDrawable);
+
+        // Wraps around at the end and Shift+Tab moves backward.
+        manager.PressKey(Key.Tab);
+        manager.ReleaseKey(Key.Tab);
+        Assert.Same(first, manager.FocusedDrawable);
+
+        manager.PressKey(Key.Tab, KeyModifiers.Shift);
+        manager.ReleaseKey(Key.Tab, KeyModifiers.Shift);
+        Assert.Same(third, manager.FocusedDrawable);
+
+        Assert.True(manager.MoveFocusBackward());
+        Assert.Same(second, manager.FocusedDrawable);
+
+        // Ctrl+Tab is not treated as focus traversal.
+        manager.PressKey(Key.Tab, KeyModifiers.Control);
+        manager.ReleaseKey(Key.Tab, KeyModifiers.Control);
+        Assert.Same(second, manager.FocusedDrawable);
+
+        // TriggerFocusContention ignores blocked child even when RequestsFocus is true.
+        Assert.False(manager.TriggerFocusContention());
+        Assert.Same(second, manager.FocusedDrawable);
+
+        // Blocking the currently focused child clears focus on UpdateSubTree.
+        nested.BlockedChild = second;
+        manager.UpdateSubTree();
+        Assert.Null(manager.FocusedDrawable);
+        Assert.False(second.HasFocus);
+
+        // Consuming Tab in OnKeyDown suppresses automatic focus traversal.
+        nested.BlockedChild = blocked;
+        Assert.True(manager.ChangeFocus(first));
+        first.ConsumeKeyDown = true;
+        manager.PressKey(Key.Tab);
+        manager.ReleaseKey(Key.Tab);
+        Assert.Same(first, manager.FocusedDrawable);
+    }
+
+    private sealed class FocusScopingComposite : CompositeDrawable
+    {
+        public Drawable? BlockedChild { get; set; }
+
+        public void AddChild(Drawable child) => AddInternal(child);
+
+        protected internal override bool CanChildReceiveFocus(Drawable child)
+            => !ReferenceEquals(child, BlockedChild);
+    }
+
     private sealed class ScrollableContainer : Container
     {
         public bool ConsumeScroll { get; set; }
