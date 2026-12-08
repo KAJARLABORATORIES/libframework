@@ -26,6 +26,7 @@ public class Button : ClickableContainer
         content = new Container
         {
             RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
             Depth = 0f,
         };
         AddInternal(content);
@@ -229,6 +230,7 @@ public class Button : ClickableContainer
         => new Box
         {
             RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
         };
 
     /// <summary>
@@ -249,31 +251,32 @@ public class Button : ClickableContainer
         => new Container
         {
             RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
             Children =
             [
                 new Box
                 {
                     RelativeSizeAxes = Axes.X,
-                    Height = focus_border_thickness,
+                    Size = new Vector2(1f, focus_border_thickness),
                 },
                 new Box
                 {
                     Anchor = Anchor.BottomLeft,
                     Origin = Anchor.BottomLeft,
                     RelativeSizeAxes = Axes.X,
-                    Height = focus_border_thickness,
+                    Size = new Vector2(1f, focus_border_thickness),
                 },
                 new Box
                 {
                     RelativeSizeAxes = Axes.Y,
-                    Width = focus_border_thickness,
+                    Size = new Vector2(focus_border_thickness, 1f),
                 },
                 new Box
                 {
                     Anchor = Anchor.TopRight,
                     Origin = Anchor.TopRight,
                     RelativeSizeAxes = Axes.Y,
-                    Width = focus_border_thickness,
+                    Size = new Vector2(focus_border_thickness, 1f),
                 },
             ],
         };
