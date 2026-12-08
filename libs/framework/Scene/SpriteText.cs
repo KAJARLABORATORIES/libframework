@@ -291,6 +291,51 @@ public partial class SpriteText : Drawable
         }
     }
 
+    /// <summary>
+    /// Gets the scaled typographic line height of the resolved font.
+    /// </summary>
+    public float LineHeight
+    {
+        get
+        {
+            ensureLayout();
+            return textBuilder.LineHeight;
+        }
+    }
+
+    /// <summary>
+    /// Returns the local horizontal caret X position for UTF-16 <paramref name="charIndex"/>,
+    /// accounting for <see cref="TextAlignment"/> within <see cref="Drawable.DrawSize"/>.
+    /// </summary>
+    public float GetCaretX(int charIndex)
+    {
+        ensureLayout();
+        return getHorizontalBlockOffset() + textBuilder.GetCaretX(charIndex);
+    }
+
+    /// <summary>
+    /// Hit-tests <paramref name="localX"/> against this <see cref="SpriteText"/> and returns the nearest
+    /// <see cref="System.Text.Rune"/>-aligned UTF-16 character index.
+    /// </summary>
+    public int GetCharIndexAtX(float localX)
+    {
+        ensureLayout();
+        return textBuilder.GetCharIndexAtX(localX - getHorizontalBlockOffset());
+    }
+
+    private float getHorizontalBlockOffset()
+    {
+        var drawWidth = DrawSize.X;
+        var boundsWidth = textBuilder.Bounds.X;
+
+        return TextAlignment switch
+        {
+            TextAlignment.Centre when drawWidth > boundsWidth => (drawWidth - boundsWidth) * 0.5f,
+            TextAlignment.Right when drawWidth > boundsWidth => drawWidth - boundsWidth,
+            _ => 0f,
+        };
+    }
+
     internal int LayoutComputationCount { get; private set; }
 
     internal ReadOnlySpan<TextBuilderGlyph> EnsureLayoutForDrawNode(out long version, out Vector2 bounds)

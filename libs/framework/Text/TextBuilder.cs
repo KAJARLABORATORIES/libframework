@@ -20,6 +20,10 @@ public sealed class TextBuilder
     private LineRecord[] lineBuffer = [];
     private PlacedRuneRecord[] singleLineHistory = [];
     private int singleLineHistoryCount;
+    private CaretSlot[] caretSlotBuffer = [];
+    private int caretSlotCount;
+    private int firstLineCaretSlotCount;
+    private int lastSourceLength;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TextBuilder"/> class.
@@ -136,6 +140,12 @@ public sealed class TextBuilder
     public bool IsTruncated { get; private set; }
 
     /// <summary>
+    /// Gets the scaled typographic line height of the resolved font from the most recent <see cref="Build"/> call,
+    /// or <c>0</c> when no font store or atlas was available.
+    /// </summary>
+    public float LineHeight { get; private set; }
+
+    /// <summary>
     /// Resets layout output state while retaining internal backing buffers for reuse without reallocating.
     /// </summary>
     public void Reset()
@@ -143,20 +153,21 @@ public sealed class TextBuilder
         glyphCount = 0;
         LineCount = 0;
         singleLineHistoryCount = 0;
+        caretSlotCount = 0;
+        firstLineCaretSlotCount = 0;
+        lastSourceLength = 0;
         Bounds = Vector2.Zero;
+        LineHeight = 0f;
         IsTruncated = false;
     }
 
     /// <summary>
     /// Lays out <paramref name="text"/> according to the current configuration, populating <see cref="Glyphs"/>,
-    /// <see cref="Bounds"/>, <see cref="LineCount"/>, and <see cref="IsTruncated"/>.
+    /// <see cref="Bounds"/>, <see cref="LineCount"/>, <see cref="LineHeight"/>, and <see cref="IsTruncated"/>.
     /// </summary>
     public void Build(ReadOnlySpan<char> text)
     {
         Reset();
-
-        if (text.IsEmpty)
-            return;
 
         var store = FontStore;
 
@@ -172,6 +183,12 @@ public sealed class TextBuilder
         var fontSize = font.Size;
         var ascender = primaryAtlas.Metrics.Ascender * fontSize;
         var lineHeight = primaryAtlas.Metrics.LineHeight * fontSize;
+        LineHeight = lineHeight;
+
+        if (text.IsEmpty)
+            return;
+
+        lastSourceLength = text.Length;
         var lineStepY = MathF.Max(0f, lineHeight + Spacing.Y);
         var fixedAdvance = font.FixedWidth ? computeFixedAdvance(store, font, fontSize) : 0f;
 
@@ -181,6 +198,98 @@ public sealed class TextBuilder
             buildSingleLine(text, store, font, fontSize, ascender, fixedAdvance);
 
         finalizeLayout(lineHeight, lineStepY);
+    }
+
+    /// <summary>
+    /// Returns the horizontal caret X coordinate (in layout coordinates) corresponding to UTF-16 <paramref name="charIndex"/>
+    /// in the most recently built text. Indices inside surrogate pairs snap safely to a <see cref="Rune"/> boundary.
+    /// </summary>
+    public float GetCaretX(int charIndex)
+    {
+        if (charIndex <= 0 || caretSlotCount == 0)
+            return 0f;
+
+        if (charIndex >= lastSourceLength)
+            return caretSlotBuffer[caretSlotCount - 1].EndX;
+
+        var lo = 0;
+        var hi = caretSlotCount - 1;
+
+        while (lo <= hi)
+        {
+            var mid = lo + ((hi - lo) >> 1);
+            ref readonly var slot = ref caretSlotBuffer[mid];
+
+            if (charIndex < slot.CharStart)
+            {
+                hi = mid - 1;
+            }
+            else if (charIndex > slot.CharEnd)
+            {
+                lo = mid + 1;
+            }
+            else if (charIndex == slot.CharEnd)
+            {
+                return slot.EndX;
+            }
+            else
+            {
+                return mid > 0 && caretSlotBuffer[mid - 1].CharEnd == charIndex && caretSlotBuffer[mid - 1].LineIndex == slot.LineIndex
+                    ? caretSlotBuffer[mid - 1].EndX
+                    : slot.StartX;
+            }
+        }
+
+        return hi >= 0 ? caretSlotBuffer[hi].EndX : 0f;
+    }
+
+    /// <summary>
+    /// Hit-tests <paramref name="localX"/> against the first line of the most recently built text and returns the nearest
+    /// <see cref="Rune"/>-aligned UTF-16 character index.
+    /// </summary>
+    public int GetCharIndexAtX(float localX)
+    {
+        var count = AllowMultiline ? firstLineCaretSlotCount : caretSlotCount;
+
+        if (count == 0)
+            return 0;
+
+        if (localX <= caretSlotBuffer[0].StartX)
+            return caretSlotBuffer[0].CharStart;
+
+        if (localX >= caretSlotBuffer[count - 1].EndX)
+            return caretSlotBuffer[count - 1].CharEnd;
+
+        var lo = 0;
+        var hi = count - 1;
+
+        while (lo <= hi)
+        {
+            var mid = lo + ((hi - lo) >> 1);
+            ref readonly var slot = ref caretSlotBuffer[mid];
+
+            if (localX < slot.StartX)
+            {
+                hi = mid - 1;
+            }
+            else if (localX > slot.EndX)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                var midpoint = (slot.StartX + slot.EndX) * 0.5f;
+                return localX < midpoint ? slot.CharStart : slot.CharEnd;
+            }
+        }
+
+        if (hi >= 0 && lo < count)
+        {
+            var gapMid = (caretSlotBuffer[hi].EndX + caretSlotBuffer[lo].StartX) * 0.5f;
+            return localX < gapMid ? caretSlotBuffer[hi].CharEnd : caretSlotBuffer[lo].CharStart;
+        }
+
+        return lo < count ? caretSlotBuffer[lo].CharStart : caretSlotBuffer[count - 1].CharEnd;
     }
 
     private void buildSingleLine(
@@ -205,6 +314,7 @@ public sealed class TextBuilder
         {
             var runeStart = charIndex;
             var rune = decodeNextRune(text, ref charIndex);
+            var runeEnd = charIndex;
 
             if (rune.Value is '\r' or '\n')
             {
@@ -213,7 +323,10 @@ public sealed class TextBuilder
             }
 
             if (!store.TryGetGlyph(font, rune, out var resolved))
+            {
+                appendCaretSlot(runeStart, runeEnd, penX, penX, lineIndex: 0);
                 continue;
+            }
 
             var kerning = hasPrevious && !font.FixedWidth ? store.GetKerning(font, previousRune, rune) * fontSize : 0f;
             var advanceBefore = hasPrevious ? spacingX + kerning : 0f;
@@ -230,11 +343,13 @@ public sealed class TextBuilder
             {
                 IsTruncated = true;
                 applySingleLineTruncation(store, font, fontSize, ascender, fixedAdvance, maxWidth, runeStart, out lineWidth);
+                firstLineCaretSlotCount = caretSlotCount;
                 addLine(0, glyphCount, lineWidth);
                 return;
             }
 
             emitVisualGlyph(in resolved, glyphOriginX + glyphOffsetX, ascender, fontSize, runeStart, lineIndex: 0);
+            appendCaretSlot(runeStart, runeEnd, glyphOriginX, nextPenX, lineIndex: 0);
 
             penX = nextPenX;
             lineWidth = candidateWidth;
@@ -242,9 +357,10 @@ public sealed class TextBuilder
             previousRune = rune;
 
             if (shouldTruncate)
-                appendSingleLineHistory(glyphCount, penX, lineWidth, rune);
+                appendSingleLineHistory(glyphCount, caretSlotCount, penX, lineWidth, rune);
         }
 
+        firstLineCaretSlotCount = caretSlotCount;
         addLine(0, glyphCount, lineWidth);
     }
 
@@ -292,6 +408,7 @@ public sealed class TextBuilder
         {
             ref readonly var kept = ref singleLineHistory[keepCount - 1];
             glyphCount = kept.GlyphEndIndex;
+            caretSlotCount = kept.CaretSlotEndIndex;
             penX = kept.PenX;
             lineWidth = kept.LineWidth;
             hasPrevious = true;
@@ -300,6 +417,7 @@ public sealed class TextBuilder
         else
         {
             glyphCount = 0;
+            caretSlotCount = 0;
             penX = 0f;
             lineWidth = 0f;
             hasPrevious = false;
@@ -364,6 +482,7 @@ public sealed class TextBuilder
 
         var inWord = false;
         var wordStartGlyphIndex = 0;
+        var wordStartSlotIndex = 0;
         var wordStartPenX = 0f;
         var lineWidthBeforeWord = 0f;
         var hasContentBeforeWord = false;
@@ -374,11 +493,15 @@ public sealed class TextBuilder
         {
             var runeStart = charIndex;
             var rune = decodeNextRune(text, ref charIndex);
+            var runeEnd = charIndex;
 
             if (rune.Value is '\r' or '\n')
             {
                 if (rune.Value == '\r' && charIndex < text.Length && text[charIndex] == '\n')
                     charIndex++;
+
+                if (currentLineIndex == 0)
+                    firstLineCaretSlotCount = caretSlotCount;
 
                 addLine(lineStartGlyphIndex, glyphCount - lineStartGlyphIndex, lineFullWidth);
 
@@ -390,6 +513,7 @@ public sealed class TextBuilder
                 hasPrevious = false;
                 inWord = false;
                 wordStartGlyphIndex = glyphCount;
+                wordStartSlotIndex = caretSlotCount;
                 wordStartPenX = 0f;
                 lineWidthBeforeWord = 0f;
                 hasContentBeforeWord = false;
@@ -397,7 +521,10 @@ public sealed class TextBuilder
             }
 
             if (!store.TryGetGlyph(font, rune, out var resolved))
+            {
+                appendCaretSlot(runeStart, runeEnd, penX, penX, currentLineIndex);
                 continue;
+            }
 
             var isWhitespace = Rune.IsWhiteSpace(rune);
             var kerning = hasPrevious && !font.FixedWidth ? store.GetKerning(font, previousRune, rune) * fontSize : 0f;
@@ -412,6 +539,7 @@ public sealed class TextBuilder
             if (isWhitespace)
             {
                 inWord = false;
+                appendCaretSlot(runeStart, runeEnd, glyphOriginX, nextPenX, currentLineIndex);
                 penX = nextPenX;
                 lineFullWidth = MathF.Max(lineFullWidth, penX);
                 hasPrevious = true;
@@ -423,6 +551,7 @@ public sealed class TextBuilder
             {
                 inWord = true;
                 wordStartGlyphIndex = glyphCount;
+                wordStartSlotIndex = caretSlotCount;
                 wordStartPenX = glyphOriginX;
                 lineWidthBeforeWord = lineNonWsWidth;
                 hasContentBeforeWord = hasPrevious;
@@ -435,6 +564,10 @@ public sealed class TextBuilder
                 if (hasContentBeforeWord)
                 {
                     var wrappedGlyphStart = wordStartGlyphIndex;
+
+                    if (currentLineIndex == 0)
+                        firstLineCaretSlotCount = wordStartSlotIndex;
+
                     addLine(lineStartGlyphIndex, wrappedGlyphStart - lineStartGlyphIndex, lineWidthBeforeWord);
 
                     currentLineIndex++;
@@ -442,12 +575,15 @@ public sealed class TextBuilder
                     hasContentBeforeWord = false;
                     lineWidthBeforeWord = 0f;
 
-                    if (wrappedGlyphStart < glyphCount)
+                    if (wrappedGlyphStart < glyphCount || wordStartSlotIndex < caretSlotCount)
                     {
                         var shiftX = -wordStartPenX;
 
                         for (var i = wrappedGlyphStart; i < glyphCount; i++)
                             glyphBuffer[i] = glyphBuffer[i].WithOffset(shiftX, lineStepY, currentLineIndex);
+
+                        for (var i = wordStartSlotIndex; i < caretSlotCount; i++)
+                            caretSlotBuffer[i] = caretSlotBuffer[i].WithOffset(shiftX, currentLineIndex);
 
                         penX -= wordStartPenX;
                         lineNonWsWidth = MathF.Max(0f, lineNonWsWidth - wordStartPenX);
@@ -480,11 +616,15 @@ public sealed class TextBuilder
                 // Character-break fallback when a single token still exceeds MaxWidth after starting a fresh line.
                 if (candidateExtent > maxWidth && hasPrevious)
                 {
+                    if (currentLineIndex == 0)
+                        firstLineCaretSlotCount = caretSlotCount;
+
                     addLine(lineStartGlyphIndex, glyphCount - lineStartGlyphIndex, lineNonWsWidth);
 
                     currentLineIndex++;
                     lineStartGlyphIndex = glyphCount;
                     wordStartGlyphIndex = glyphCount;
+                    wordStartSlotIndex = caretSlotCount;
                     wordStartPenX = 0f;
                     lineWidthBeforeWord = 0f;
                     hasContentBeforeWord = false;
@@ -502,6 +642,7 @@ public sealed class TextBuilder
 
             var baselineY = (currentLineIndex * lineStepY) + ascender;
             emitVisualGlyph(in resolved, glyphOriginX + glyphOffsetX, baselineY, fontSize, runeStart, currentLineIndex);
+            appendCaretSlot(runeStart, runeEnd, glyphOriginX, nextPenX, currentLineIndex);
 
             penX = nextPenX;
             lineNonWsWidth = MathF.Max(lineNonWsWidth, candidateExtent);
@@ -509,6 +650,9 @@ public sealed class TextBuilder
             hasPrevious = true;
             previousRune = rune;
         }
+
+        if (currentLineIndex == 0)
+            firstLineCaretSlotCount = caretSlotCount;
 
         addLine(lineStartGlyphIndex, glyphCount - lineStartGlyphIndex, lineFullWidth);
     }
@@ -532,13 +676,29 @@ public sealed class TextBuilder
                 ref readonly var line = ref lineBuffer[i];
                 var offsetX = (maxLineWidth - line.Width) * alignFactor;
 
-                if (offsetX == 0f || line.GlyphCount == 0)
+                if (offsetX == 0f)
                     continue;
 
-                var end = line.StartGlyphIndex + line.GlyphCount;
+                if (line.GlyphCount > 0)
+                {
+                    var end = line.StartGlyphIndex + line.GlyphCount;
 
-                for (var g = line.StartGlyphIndex; g < end; g++)
-                    glyphBuffer[g] = glyphBuffer[g].WithOffset(offsetX, 0f, glyphBuffer[g].LineIndex);
+                    for (var g = line.StartGlyphIndex; g < end; g++)
+                        glyphBuffer[g] = glyphBuffer[g].WithOffset(offsetX, 0f, glyphBuffer[g].LineIndex);
+                }
+            }
+
+            for (var s = 0; s < caretSlotCount; s++)
+            {
+                var lineIndex = caretSlotBuffer[s].LineIndex;
+
+                if (lineIndex < LineCount)
+                {
+                    var offsetX = (maxLineWidth - lineBuffer[lineIndex].Width) * alignFactor;
+
+                    if (offsetX != 0f)
+                        caretSlotBuffer[s] = caretSlotBuffer[s].WithOffset(offsetX, lineIndex);
+                }
             }
         }
 
@@ -678,7 +838,7 @@ public sealed class TextBuilder
         lineBuffer[LineCount++] = new LineRecord(startGlyphIndex, count, width);
     }
 
-    private void appendSingleLineHistory(int glyphEndIndex, float penX, float lineWidth, Rune rune)
+    private void appendSingleLineHistory(int glyphEndIndex, int caretSlotEndIndex, float penX, float lineWidth, Rune rune)
     {
         if (singleLineHistoryCount == singleLineHistory.Length)
         {
@@ -686,7 +846,18 @@ public sealed class TextBuilder
             Array.Resize(ref singleLineHistory, nextCapacity);
         }
 
-        singleLineHistory[singleLineHistoryCount++] = new PlacedRuneRecord(glyphEndIndex, penX, lineWidth, rune);
+        singleLineHistory[singleLineHistoryCount++] = new PlacedRuneRecord(glyphEndIndex, caretSlotEndIndex, penX, lineWidth, rune);
+    }
+
+    private void appendCaretSlot(int charStart, int charEnd, float startX, float endX, int lineIndex)
+    {
+        if (caretSlotCount == caretSlotBuffer.Length)
+        {
+            var nextCapacity = caretSlotBuffer.Length == 0 ? 32 : caretSlotBuffer.Length * 2;
+            Array.Resize(ref caretSlotBuffer, nextCapacity);
+        }
+
+        caretSlotBuffer[caretSlotCount++] = new CaretSlot(charStart, charEnd, startX, endX, lineIndex);
     }
 
     private static float computeFixedAdvance(IFontStore store, FontUsage font, float fontSize)
@@ -725,9 +896,10 @@ public sealed class TextBuilder
 
     private readonly struct PlacedRuneRecord
     {
-        public PlacedRuneRecord(int glyphEndIndex, float penX, float lineWidth, Rune rune)
+        public PlacedRuneRecord(int glyphEndIndex, int caretSlotEndIndex, float penX, float lineWidth, Rune rune)
         {
             GlyphEndIndex = glyphEndIndex;
+            CaretSlotEndIndex = caretSlotEndIndex;
             PenX = penX;
             LineWidth = lineWidth;
             Rune = rune;
@@ -735,10 +907,37 @@ public sealed class TextBuilder
 
         public int GlyphEndIndex { get; }
 
+        public int CaretSlotEndIndex { get; }
+
         public float PenX { get; }
 
         public float LineWidth { get; }
 
         public Rune Rune { get; }
+    }
+
+    private readonly struct CaretSlot
+    {
+        public CaretSlot(int charStart, int charEnd, float startX, float endX, int lineIndex)
+        {
+            CharStart = charStart;
+            CharEnd = charEnd;
+            StartX = startX;
+            EndX = endX;
+            LineIndex = lineIndex;
+        }
+
+        public int CharStart { get; }
+
+        public int CharEnd { get; }
+
+        public float StartX { get; }
+
+        public float EndX { get; }
+
+        public int LineIndex { get; }
+
+        public CaretSlot WithOffset(float deltaX, int lineIndex)
+            => new(CharStart, CharEnd, StartX + deltaX, EndX + deltaX, lineIndex);
     }
 }
