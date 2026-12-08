@@ -1208,6 +1208,9 @@ public class Drawable : IDisposable
     /// </summary>
     protected virtual Vector2 ComputeDrawSize()
     {
+        if (RelativeSizeAxes == Axes.None)
+            return size;
+
         var availableSize = getAvailableParentRectangle().Size;
         return new Vector2(
             RelativeSizeAxes.HasFlag(Axes.X) ? size.X * availableSize.X : size.X,
