@@ -656,8 +656,11 @@ using (var phase5Host = new HeadlessGameHost())
     using var phase11Game = new Phase11UiSmokeGame(phase11Host);
     phase11Host.RunFrames(phase11Game, 16);
 
-    if (!phase11Game.Verified || phase11Host.Renderer.LastFrameQuadCount < 1)
-        throw new InvalidOperationException("Phase 11 UI verification failed under NativeAOT.");
+    if (!phase11Game.Verified)
+        throw new InvalidOperationException($"Phase 11 UI verification did not complete under NativeAOT (CompletedFrames={phase11Host.CompletedFrames}).");
+
+    if (phase11Host.Renderer.LastFrameQuadCount < 1)
+        throw new InvalidOperationException($"Phase 11 UI renderer produced {phase11Host.Renderer.LastFrameQuadCount} quads under NativeAOT.");
 
     Console.WriteLine("kajarlabs.Framework Phase 11 UI (ScreenStack, FillFlowContainer, Button, ScrollContainer, TextBox + IME) verified under NativeAOT.");
 }
@@ -2459,6 +2462,9 @@ internal sealed class Phase11UiSmokeGame : Game
                 {
                     throw new InvalidOperationException("ScreenStack lifecycle/DI/veto check failed under NativeAOT.");
                 }
+
+                if (!SpinWait.SpinUntil(() => host.Renderer.LastFrameQuadCount >= 1, TimeSpan.FromSeconds(5)))
+                    throw new InvalidOperationException("Phase 11 UI DrawThread failed to render quads under NativeAOT.");
 
                 Verified = true;
                 break;
