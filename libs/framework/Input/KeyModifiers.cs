@@ -65,6 +65,18 @@ public static class KeyModifiersExtensions
         public bool HasSuper => (modifiers & KeyModifiers.Super) != 0;
 
         /// <summary>
+        /// Gets a value indicating whether the platform's primary shortcut modifier is active
+        /// (<see cref="KeyModifiers.Super"/> on macOS, <see cref="KeyModifiers.Control"/> on Windows and Linux).
+        /// </summary>
+        public bool HasPrimaryShortcut => OperatingSystem.IsMacOS() ? modifiers.HasSuper : modifiers.HasControl;
+
+        /// <summary>
+        /// Gets a value indicating whether the platform's word-navigation modifier is active
+        /// (<see cref="KeyModifiers.Alt"/> on macOS, <see cref="KeyModifiers.Control"/> on Windows and Linux).
+        /// </summary>
+        public bool HasWordNavigationModifier => OperatingSystem.IsMacOS() ? modifiers.HasAlt : modifiers.HasControl;
+
+        /// <summary>
         /// Returns the <see cref="KeyModifiers"/> flag corresponding to <paramref name="key"/>,
         /// or <see cref="KeyModifiers.None"/> if <paramref name="key"/> is not a modifier key.
         /// </summary>
