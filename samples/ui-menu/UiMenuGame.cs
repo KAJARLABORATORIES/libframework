@@ -166,8 +166,7 @@ internal sealed partial class MainMenuScreen : Screen
         {
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
-            Size = new Vector2(360f, 400f),
-            Padding = MarginPadding.All(28f),
+            Size = new Vector2(400f, 430f),
         };
 
         var cardBackground = new Box
@@ -176,6 +175,13 @@ internal sealed partial class MainMenuScreen : Screen
             Size = Vector2.One,
             Color = Color4.FromRgba(0x161B22EE),
             Depth = 1f,
+        };
+
+        var cardContent = new Container
+        {
+            RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
+            Padding = MarginPadding.All(28f),
         };
 
         var flow = new FillFlowContainer
@@ -196,6 +202,8 @@ internal sealed partial class MainMenuScreen : Screen
 
         profileBanner = new SpriteText
         {
+            AllowMultiline = true,
+            MaxWidth = 340f,
             Font = new FontUsage(size: 16f),
             Color = Color4.FromRgba(0x8B949EFF),
         };
@@ -243,7 +251,8 @@ internal sealed partial class MainMenuScreen : Screen
         };
 
         flow.AddRange([title, profileBanner, browseButton, settingsButton, toggleButton, guardedButton, quitButton]);
-        card.AddRange([cardBackground, flow]);
+        cardContent.Add(flow);
+        card.AddRange([cardBackground, cardContent]);
         Add(card);
 
         sessionState.DisplayName.BindValueChanged(_ => refreshBanner(), runOnceImmediately: true);
@@ -371,7 +380,6 @@ internal sealed partial class CatalogScreen : Screen
             Origin = Anchor.TopRight,
             RelativeSizeAxes = Axes.Both,
             Size = new Vector2(0.40f, 1f),
-            Padding = MarginPadding.All(20f),
         };
 
         detailPanel.Add(new Box
@@ -381,6 +389,13 @@ internal sealed partial class CatalogScreen : Screen
             Color = Color4.FromRgba(0x161B22FF),
             Depth = 1f,
         });
+
+        var detailContent = new Container
+        {
+            RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
+            Padding = MarginPadding.All(20f),
+        };
 
         var detailFlow = new FillFlowContainer
         {
@@ -393,12 +408,18 @@ internal sealed partial class CatalogScreen : Screen
 
         detailTitle = new SpriteText
         {
+            RelativeSizeAxes = Axes.X,
+            Size = new Vector2(1f, 0f),
+            AllowMultiline = true,
             Font = new FontUsage(size: 22f, weight: "SemiBold"),
             Color = Color4.WHITE,
         };
 
         detailCategory = new SpriteText
         {
+            RelativeSizeAxes = Axes.X,
+            Size = new Vector2(1f, 0f),
+            AllowMultiline = true,
             Font = new FontUsage(size: 15f),
             Color = Color4.FromRgba(0x58A6FFFF),
         };
@@ -424,7 +445,8 @@ internal sealed partial class CatalogScreen : Screen
         };
 
         detailFlow.AddRange([detailTitle, detailCategory, detailSummary, scrollIntoViewButton]);
-        detailPanel.Add(detailFlow);
+        detailContent.Add(detailFlow);
+        detailPanel.Add(detailContent);
 
         body.AddRange([scroll, detailPanel]);
         AddRange([topControls, body]);
@@ -496,8 +518,7 @@ internal sealed partial class SettingsScreen : Screen
         {
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
-            Size = new Vector2(520f, 390f),
-            Padding = MarginPadding.All(28f),
+            Size = new Vector2(520f, 400f),
         };
 
         card.Add(new Box
@@ -507,6 +528,13 @@ internal sealed partial class SettingsScreen : Screen
             Color = Color4.FromRgba(0x161B22FF),
             Depth = 1f,
         });
+
+        var cardContent = new Container
+        {
+            RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
+            Padding = MarginPadding.All(28f),
+        };
 
         var flow = new FillFlowContainer
         {
@@ -565,6 +593,8 @@ internal sealed partial class SettingsScreen : Screen
 
         statusBanner = new SpriteText
         {
+            AllowMultiline = true,
+            MaxWidth = 420f,
             Text = "Edit fields or press Back / Esc to test guarded exit.",
             Font = new FontUsage(size: 14f),
             Color = Color4.FromRgba(0x8B949EFF),
@@ -610,7 +640,8 @@ internal sealed partial class SettingsScreen : Screen
 
         actions.AddRange([saveButton, discardButton, backButton]);
         flow.AddRange([title, nameLabel, nameBox, taglineLabel, taglineBox, imeFeedback, statusBanner, actions]);
-        card.Add(flow);
+        cardContent.Add(flow);
+        card.Add(cardContent);
         Add(card);
     }
 
