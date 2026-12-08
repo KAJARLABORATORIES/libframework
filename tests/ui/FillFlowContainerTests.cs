@@ -184,6 +184,135 @@ public sealed class FillFlowContainerTests
         Assert.Equal(0L, game.SteadyStateAllocatedBytes);
     }
 
+    [Fact]
+    public void CenteredAutoSizeFillFlowInsidePaddedCardCentersBothAxes()
+    {
+        using var host = new HeadlessGameHost();
+        using var game = new CenteredCardGame();
+        host.RunFrames(game, 3);
+
+        Assert.True(game.Flow.DrawSize.Y > 300f, $"Expected full stacked height > 300, got {game.Flow.DrawSize}");
+
+        var cardQuad = game.CardBackground.ScreenSpaceDrawQuad.AABB;
+        var flowQuad = game.Flow.ScreenSpaceDrawQuad.AABB;
+        var cardCentreX = cardQuad.Left + (cardQuad.Width * 0.5f);
+        var cardCentreY = cardQuad.Top + (cardQuad.Height * 0.5f);
+        var flowCentreX = flowQuad.Left + (flowQuad.Width * 0.5f);
+        var flowCentreY = flowQuad.Top + (flowQuad.Height * 0.5f);
+
+        Assert.InRange(MathF.Abs(cardCentreX - flowCentreX), 0f, 1f);
+        Assert.InRange(MathF.Abs(cardCentreY - flowCentreY), 0f, 1f);
+    }
+
+    [Fact]
+    public void VerticalAutoSizeFillFlowWithRelativeWidthChildrenReportsFullHeightInsideScrollContainer()
+    {
+        using var host = new HeadlessGameHost();
+        using var game = new ScrollFlowRegressionGame();
+        host.RunFrames(game, 3);
+
+        // 12 items * 44px height + 11 gaps * 6px = 594px.
+        Assert.InRange(game.ListFlow.DrawSize.Y, 593.5f, 594.5f);
+        Assert.InRange(game.Scroll.AvailableContent, 593.5f, 594.5f);
+        Assert.True(game.Scroll.ScrollableExtent > 350f);
+        Assert.True(game.Scroll.ScrollbarVisible);
+        Assert.Equal(new Vector2(0f, 50f), game.SecondRow.Position);
+    }
+
+    private sealed class ScrollFlowRegressionGame : Game
+    {
+        public ScrollContainer Scroll { get; } = new(UI.Direction.Vertical)
+        {
+            Size = new Vector2(360f, 220f),
+        };
+
+        public FillFlowContainer ListFlow { get; } = new()
+        {
+            Direction = FillDirection.Vertical,
+            RelativeSizeAxes = Axes.X,
+            AutoSizeAxes = Axes.Y,
+            Spacing = new Vector2(0f, 6f),
+        };
+
+        public Button SecondRow { get; private set; } = null!;
+
+        protected override void Load()
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                var button = new Button
+                {
+                    RelativeSizeAxes = Axes.X,
+                    Size = new Vector2(1f, 44f),
+                    Text = $"Item {i + 1}",
+                };
+
+                if (i == 1)
+                    SecondRow = button;
+
+                ListFlow.Add(button);
+            }
+
+            Scroll.Add(ListFlow);
+            Root.Add(Scroll);
+        }
+    }
+
+    private sealed class CenteredCardGame : Game
+    {
+        public Box CardBackground { get; } = new()
+        {
+            RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
+            Depth = 1f,
+        };
+
+        public FillFlowContainer Flow { get; } = new()
+        {
+            Anchor = Anchor.Centre,
+            Origin = Anchor.Centre,
+            Direction = FillDirection.Vertical,
+            AutoSizeAxes = Axes.Both,
+            Spacing = new Vector2(0f, 12f),
+        };
+
+        protected override void Load()
+        {
+            var card = new Container
+            {
+                Anchor = Anchor.Centre,
+                Origin = Anchor.Centre,
+                Size = new Vector2(360f, 400f),
+                Padding = MarginPadding.All(28f),
+            };
+
+            var title = new SpriteText
+            {
+                Text = "Main Menu",
+                Font = new Text.FontUsage(size: 30f, weight: "Bold"),
+            };
+
+            var banner = new SpriteText
+            {
+                Text = "Explorer — Navigating kajarlabs.Framework.UI",
+                Font = new Text.FontUsage(size: 16f),
+            };
+
+            Flow.AddRange([
+                title,
+                banner,
+                new Button { Width = 300f, Height = 42f, Text = "A" },
+                new Button { Width = 300f, Height = 42f, Text = "B" },
+                new Button { Width = 300f, Height = 40f, Text = "C" },
+                new Button { Width = 300f, Height = 40f, Text = "D" },
+                new Button { Width = 300f, Height = 40f, Text = "E" },
+            ]);
+
+            card.AddRange([CardBackground, Flow]);
+            Root.Add(card);
+        }
+    }
+
     private sealed class FlowSteadyStateGame : Game
     {
         private int frameCount;

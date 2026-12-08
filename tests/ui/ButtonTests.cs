@@ -74,6 +74,8 @@ public sealed class ButtonTests
                     Assert.NotNull(button.Background);
                     Assert.NotNull(button.Label);
                     Assert.NotNull(button.FocusIndicator);
+                    Assert.Equal(button.DrawSize, button.Background.DrawSize);
+                    Assert.Equal(button.DrawSize, button.FocusIndicator.DrawSize);
                     Assert.Equal("Start", button.Label.Text);
                     Assert.Equal(18f, button.Label.Font.Size);
                     Assert.Equal(button.BackgroundColor, button.Background.Color);

@@ -10,6 +10,7 @@
     <Project Path="samples/text-rendering/kajarlabs.Framework.Samples.TextRendering.csproj" />
     <Project Path="samples/texture-loading/kajarlabs.Framework.Samples.TextureLoading.csproj" />
     <Project Path="samples/transforms-animations/kajarlabs.Framework.Samples.TransformsAnimations.csproj" />
+    <Project Path="samples/ui-menu/kajarlabs.Framework.Samples.UiMenu.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/framework/kajarlabs.Framework.Tests.csproj" />

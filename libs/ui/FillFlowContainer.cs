@@ -15,6 +15,7 @@ public class FillFlowContainer<T> : Container<T>
 
     private bool layoutDirty = true;
     private bool isUpdatingLayout;
+    private bool isInAutoSizeLayout;
 
     /// <summary>
     /// Gets or sets the direction in which children are arranged.
@@ -60,7 +61,16 @@ public class FillFlowContainer<T> : Container<T>
     /// <inheritdoc />
     protected override void UpdateLayoutBeforeAutoSize()
     {
-        ensureFlowLayout();
+        isInAutoSizeLayout = true;
+
+        try
+        {
+            ensureFlowLayout();
+        }
+        finally
+        {
+            isInAutoSizeLayout = false;
+        }
     }
 
     /// <inheritdoc />
@@ -124,6 +134,19 @@ public class FillFlowContainer<T> : Container<T>
     {
         if (!layoutDirty)
             return;
+
+        if (AutoSizeAxes != Axes.None && !isInAutoSizeLayout)
+        {
+            // Force auto-size evaluation through CompositeDrawable.ComputeDrawSize(), which invokes
+            // UpdateLayoutBeforeAutoSize() with isComputingAutoSize=true before measuring child bounds.
+            Invalidate(Invalidation.Geometry | Invalidation.MiscGeometry | Invalidation.DrawInfo);
+            _ = DrawSize;
+
+            if (layoutDirty)
+                recomputeLayout();
+
+            return;
+        }
 
         recomputeLayout();
     }

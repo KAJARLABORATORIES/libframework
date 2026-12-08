@@ -80,6 +80,7 @@ public sealed class ScrollbarTests
             {
                 Assert.Equal(1f, scroll.Scrollbar!.Alpha);
                 Assert.True(scroll.Scrollbar.IsPresent);
+                Assert.Equal(scroll.Scrollbar.DrawSize, scroll.Scrollbar.Track!.DrawSize);
                 Assert.Equal(25f, scroll.Scrollbar.Thumb!.DrawSize.Y);
                 Assert.Equal(0f, scroll.Scrollbar.Thumb.Position.Y);
 

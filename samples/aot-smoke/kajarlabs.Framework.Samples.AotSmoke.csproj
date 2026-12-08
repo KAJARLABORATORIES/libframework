@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\libs\framework\kajarlabs.Framework.csproj" />
     <ProjectReference Include="..\..\libs\transforms\kajarlabs.Framework.Scene.Transforms.csproj" />
+    <ProjectReference Include="..\..\libs\ui\kajarlabs.Framework.UI.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\Textures\*" />

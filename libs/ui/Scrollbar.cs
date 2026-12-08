@@ -254,6 +254,7 @@ public class Scrollbar : CompositeDrawable
         => new Box
         {
             RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
         };
 
     /// <summary>
