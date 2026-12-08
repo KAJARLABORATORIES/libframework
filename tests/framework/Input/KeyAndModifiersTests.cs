@@ -70,6 +70,14 @@ public sealed class KeyAndModifiersTests
         Assert.False(KeyModifiers.None.HasControl);
         Assert.False(KeyModifiers.None.HasAlt);
         Assert.False(KeyModifiers.None.HasSuper);
+
+        var expectedPrimary = OperatingSystem.IsMacOS() ? KeyModifiers.Super : KeyModifiers.Control;
+        var expectedWord = OperatingSystem.IsMacOS() ? KeyModifiers.Alt : KeyModifiers.Control;
+
+        Assert.True(expectedPrimary.HasPrimaryShortcut);
+        Assert.True(expectedWord.HasWordNavigationModifier);
+        Assert.False(KeyModifiers.Shift.HasPrimaryShortcut);
+        Assert.False(KeyModifiers.Shift.HasWordNavigationModifier);
     }
 
     [Fact]

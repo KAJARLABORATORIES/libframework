@@ -348,6 +348,57 @@ public sealed class TextBuilderTests
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.Spacing = new Vector2(0f, float.PositiveInfinity));
     }
 
+    [Fact]
+    public void CaretMeasurementAndHitTestingHandleKerningSpacingSurrogatesAndEmptyText()
+    {
+        var store = createSyntheticStore();
+        var builder = new TextBuilder(store)
+        {
+            Font = new FontUsage("Test", 10f),
+        };
+
+        // Empty text still resolves LineHeight (1.2 * 10 = 12) and returns 0 caret bounds.
+        builder.Build(ReadOnlySpan<char>.Empty);
+        Assert.Equal(12f, builder.LineHeight);
+        Assert.Equal(0f, builder.GetCaretX(0));
+        Assert.Equal(0f, builder.GetCaretX(5));
+        Assert.Equal(0, builder.GetCharIndexAtX(-10f));
+        Assert.Equal(0, builder.GetCharIndexAtX(10f));
+
+        // "AV 😀": 'A'=6, 'V' with kerning(-0.1*10=-1) => origin 5, advance 6 => end 11;
+        // ' ' advance 3 => end 14; '😀' (2 UTF-16 chars at index 3..5) advance 10 => end 24.
+        const string sample = "AV \U0001F600";
+        builder.Build(sample);
+
+        Assert.Equal(0f, builder.GetCaretX(0));
+        Assert.Equal(6f, builder.GetCaretX(1));
+        Assert.Equal(11f, builder.GetCaretX(2));
+        Assert.Equal(14f, builder.GetCaretX(3));
+        // Index 4 is inside the surrogate pair [3..5]: must snap safely to the Rune start (14).
+        Assert.Equal(14f, builder.GetCaretX(4));
+        Assert.Equal(24f, builder.GetCaretX(5));
+
+        // Hit-testing snaps to nearest Rune boundary and never returns mid-surrogate index 4.
+        Assert.Equal(0, builder.GetCharIndexAtX(-5f));
+        Assert.Equal(0, builder.GetCharIndexAtX(2f));
+        Assert.Equal(1, builder.GetCharIndexAtX(4.5f));
+        Assert.Equal(2, builder.GetCharIndexAtX(10f));
+        Assert.Equal(3, builder.GetCharIndexAtX(13f));
+        Assert.Equal(3, builder.GetCharIndexAtX(16f)); // < midpoint (14 + 24)/2 = 19
+        Assert.Equal(5, builder.GetCharIndexAtX(20f)); // >= midpoint 19
+        Assert.Equal(5, builder.GetCharIndexAtX(100f));
+
+        // Extra spacing between characters places caret at end of rune before gap.
+        builder.Spacing = new Vector2(4f, 0f);
+        builder.Build("AB");
+        Assert.Equal(0f, builder.GetCaretX(0));
+        Assert.Equal(6f, builder.GetCaretX(1));
+        Assert.Equal(16f, builder.GetCaretX(2));
+        Assert.Equal(1, builder.GetCharIndexAtX(7.5f));
+        Assert.Equal(1, builder.GetCharIndexAtX(8.5f));
+        Assert.Equal(2, builder.GetCharIndexAtX(15f));
+    }
+
     private static SyntheticFontStore createSyntheticStore()
     {
         var texture = new SyntheticTexture(256, 256);
