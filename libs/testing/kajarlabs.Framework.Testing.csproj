@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Runner-agnostic TestScene, TestSceneClock, step engine, and deterministic headless visual test primitives for kajarlabs.Framework.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="kajarlabs.Framework.Testing.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\framework\kajarlabs.Framework.csproj" />
+    <ProjectReference Include="..\code-analysis\kajarlabs.Framework.CodeAnalysis.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+</Project>
