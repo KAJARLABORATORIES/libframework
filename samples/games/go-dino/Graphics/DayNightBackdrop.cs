@@ -8,34 +8,38 @@ using kajarlabs.Framework.Scene.Transforms;
 namespace kajarlabs.Framework.Samples.GoDino.Graphics;
 
 /// <summary>
-/// Renders the sky backdrop, crescent moon, and twinkling stars with smooth Day/Night transitions.
+/// Renders the gradient Day/Night sky, glowing sun, crescent moon, and twinkling stars.
 /// </summary>
 internal sealed partial class DayNightBackdrop : Container
 {
-    private static readonly RectangleF moon_uv = new(64f / 128f, 0f, 24f / 128f, 24f / 64f);
-    private static readonly RectangleF star_small_uv = new(88f / 128f, 0f, 16f / 128f, 16f / 64f);
-    private static readonly RectangleF star_large_uv = new(104f / 128f, 0f, 16f / 128f, 16f / 64f);
+    private static readonly RectangleF day_sky_uv = new(4f / 512f, 0f, 8f / 512f, 128f / 256f);
+    private static readonly RectangleF night_sky_uv = new(24f / 512f, 0f, 8f / 512f, 128f / 256f);
+    private static readonly RectangleF sun_uv = new(80f / 256f, 0f, 32f / 256f, 32f / 64f);
+    private static readonly RectangleF moon_uv = new(112f / 256f, 0f, 32f / 256f, 32f / 64f);
+    private static readonly RectangleF star_small_uv = new(144f / 256f, 0f, 16f / 256f, 16f / 64f);
+    private static readonly RectangleF star_large_uv = new(160f / 256f, 0f, 16f / 256f, 16f / 64f);
 
     private static readonly Vector2[] star_positions =
     [
-        new(180f, 140f),
-        new(420f, 230f),
-        new(680f, 110f),
-        new(930f, 195f),
-        new(1180f, 130f),
-        new(1460f, 250f),
-        new(1710f, 155f),
-        new(310f, 340f),
-        new(1050f, 310f),
-        new(1590f, 355f),
+        new(180f, 130f),
+        new(420f, 220f),
+        new(680f, 105f),
+        new(930f, 190f),
+        new(1180f, 125f),
+        new(1460f, 240f),
+        new(1710f, 145f),
+        new(310f, 330f),
+        new(1050f, 300f),
+        new(1590f, 345f),
     ];
 
     [Resolved]
     private TextureCache textures { get; set; } = null!;
 
     private readonly Sprite[] stars = new Sprite[star_positions.Length];
-    private Box daySky = null!;
-    private Box nightSky = null!;
+    private Sprite daySky = null!;
+    private Sprite nightSky = null!;
+    private Sprite sun = null!;
     private Container nightCelestials = null!;
     private Sprite moon = null!;
 
@@ -52,22 +56,40 @@ internal sealed partial class DayNightBackdrop : Container
         base.Load();
 
         var envTexture = textures.Get("environment-sheet");
+        var desertTexture = textures.Get("parallax-desert");
 
-        daySky = new Box
+        daySky = new Sprite
         {
             RelativeSizeAxes = Axes.Both,
             Size = Vector2.One,
-            Color = Color4.FromRgba(0xF5F6F8FF),
+            Texture = desertTexture,
+            TextureCoords = day_sky_uv,
+            Sampler = TextureSamplerParameters.LINEAR_CLAMP,
+            Color = Color4.WHITE,
             Depth = 20f,
         };
 
-        nightSky = new Box
+        nightSky = new Sprite
         {
             RelativeSizeAxes = Axes.Both,
             Size = Vector2.One,
-            Color = Color4.FromRgba(0x131722FF),
+            Texture = desertTexture,
+            TextureCoords = night_sky_uv,
+            Sampler = TextureSamplerParameters.LINEAR_CLAMP,
+            Color = Color4.WHITE,
             Alpha = 0f,
             Depth = 15f,
+        };
+
+        sun = new Sprite
+        {
+            Texture = envTexture,
+            TextureCoords = sun_uv,
+            Sampler = TextureSamplerParameters.NEAREST_CLAMP,
+            Position = new Vector2(1500f, 120f),
+            Size = new Vector2(128f, 128f),
+            Color = Color4.WHITE,
+            Depth = 12f,
         };
 
         nightCelestials = new Container
@@ -83,9 +105,9 @@ internal sealed partial class DayNightBackdrop : Container
             Texture = envTexture,
             TextureCoords = moon_uv,
             Sampler = TextureSamplerParameters.NEAREST_CLAMP,
-            Position = new Vector2(1540f, 140f),
-            Size = new Vector2(72f, 72f),
-            Color = Color4.FromRgba(0xE8EEF7FF),
+            Position = new Vector2(1540f, 130f),
+            Size = new Vector2(96f, 96f),
+            Color = Color4.WHITE,
         };
         nightCelestials.Add(moon);
 
@@ -98,19 +120,19 @@ internal sealed partial class DayNightBackdrop : Container
                 Sampler = TextureSamplerParameters.NEAREST_CLAMP,
                 Position = star_positions[i],
                 Size = new Vector2(32f, 32f),
-                Color = Color4.FromRgba(0xB8C7E0FF),
-                Alpha = 0.75f,
+                Color = Color4.WHITE,
+                Alpha = 0.85f,
             };
             stars[i] = star;
             nightCelestials.Add(star);
         }
 
-        AddRange([daySky, nightSky, nightCelestials]);
+        AddRange([daySky, nightSky, sun, nightCelestials]);
     }
 
     public void SetNightMode(bool night, bool immediate = false)
     {
-        if (nightSky is null || nightCelestials is null)
+        if (nightSky is null || nightCelestials is null || sun is null)
         {
             IsNight = night;
             return;
@@ -122,17 +144,22 @@ internal sealed partial class DayNightBackdrop : Container
         IsNight = night;
         nightSky.ClearTransforms();
         nightCelestials.ClearTransforms();
+        sun.ClearTransforms();
 
-        var targetAlpha = night ? 1f : 0f;
+        var nightAlpha = night ? 1f : 0f;
+        var sunAlpha = night ? 0f : 1f;
+
         if (immediate)
         {
-            nightSky.Alpha = targetAlpha;
-            nightCelestials.Alpha = targetAlpha;
+            nightSky.Alpha = nightAlpha;
+            nightCelestials.Alpha = nightAlpha;
+            sun.Alpha = sunAlpha;
         }
         else
         {
-            nightSky.FadeTo(targetAlpha, 650.0, Easing.OutCubic);
-            nightCelestials.FadeTo(targetAlpha, 650.0, Easing.OutCubic);
+            nightSky.FadeTo(nightAlpha, 650.0, Easing.OutCubic);
+            nightCelestials.FadeTo(nightAlpha, 650.0, Easing.OutCubic);
+            sun.FadeTo(sunAlpha, 550.0, Easing.OutCubic);
         }
     }
 
@@ -143,7 +170,7 @@ internal sealed partial class DayNightBackdrop : Container
 
         var moonDrift = worldSpeed * 0.025f * deltaSeconds;
         moon.X -= moonDrift;
-        if (moon.X < -80f)
+        if (moon.X < -100f)
             moon.X = AspectScaleContainer.DEFAULT_VIRTUAL_WIDTH + 60f;
 
         var starDrift = worldSpeed * 0.04f * deltaSeconds;

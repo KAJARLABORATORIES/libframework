@@ -11,15 +11,15 @@ namespace kajarlabs.Framework.Samples.GoDino.Graphics;
 /// </summary>
 internal sealed partial class ParallaxCloudLayer : Container
 {
-    private static readonly RectangleF cloud_uv = new(0f, 0f, 64f / 128f, 24f / 64f);
+    private static readonly RectangleF cloud_uv = new(0f, 0f, 80f / 256f, 32f / 64f);
 
     private static readonly (float X, float Y, float Scale, float SpeedFactor)[] initial_clouds =
     [
-        (260f, 180f, 3.0f, 0.14f),
-        (720f, 280f, 2.5f, 0.11f),
-        (1180f, 150f, 3.5f, 0.17f),
-        (1640f, 250f, 2.75f, 0.13f),
-        (2060f, 200f, 3.25f, 0.15f),
+        (240f, 165f, 3.0f, 0.14f),
+        (710f, 265f, 2.5f, 0.11f),
+        (1170f, 135f, 3.4f, 0.17f),
+        (1630f, 235f, 2.75f, 0.13f),
+        (2060f, 190f, 3.1f, 0.15f),
     ];
 
     [Resolved]
@@ -48,8 +48,9 @@ internal sealed partial class ParallaxCloudLayer : Container
                 TextureCoords = cloud_uv,
                 Sampler = TextureSamplerParameters.NEAREST_CLAMP,
                 Position = new Vector2(spec.X, spec.Y),
-                Size = new Vector2(64f * spec.Scale, 24f * spec.Scale),
-                Color = Color4.FromRgba(0xCED6E0FF),
+                Size = new Vector2(80f * spec.Scale, 32f * spec.Scale),
+                Color = Color4.WHITE,
+                Alpha = 0.92f,
             };
             clouds[i] = cloud;
             Add(cloud);
@@ -58,9 +59,17 @@ internal sealed partial class ParallaxCloudLayer : Container
 
     public void SetNightMode(bool night)
     {
-        var tint = night ? Color4.FromRgba(0x323D52FF) : Color4.FromRgba(0xCED6E0FF);
+        var tint = night ? Color4.FromRgba(0x4E5B7CFF) : Color4.WHITE;
+        var alpha = night ? 0.55f : 0.92f;
         for (var i = 0; i < clouds.Length; i++)
-            clouds[i]?.Color = tint;
+        {
+            var cloud = clouds[i];
+            if (cloud is null)
+                continue;
+
+            cloud.Color = tint;
+            cloud.Alpha = alpha;
+        }
     }
 
     public void Step(float deltaSeconds, float worldSpeed)

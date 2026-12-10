@@ -13,10 +13,10 @@ internal sealed partial class ScrollingGround : Container
 {
     public const float HORIZON_Y = 820f;
 
-    private const float tile_width = 512f;
+    private const float tile_width = 1024f;
     private const float tile_height = 128f;
     private const float horizon_offset_in_tile = 16f;
-    private const int tile_count = 5;
+    private const int tile_count = 3;
 
     private static readonly RectangleF ground_uv = new(0f, 32f / 64f, 1f, 32f / 64f);
 
@@ -24,17 +24,28 @@ internal sealed partial class ScrollingGround : Container
     private TextureCache textures { get; set; } = null!;
 
     private readonly Sprite[] tiles = new Sprite[tile_count];
+    private Box subFloorFill = null!;
 
     public ScrollingGround()
     {
         RelativeSizeAxes = Axes.X;
-        Size = new Vector2(1f, tile_height);
+        Size = new Vector2(1f, 280f);
         Position = new Vector2(0f, HORIZON_Y - horizon_offset_in_tile);
     }
 
     protected override void Load()
     {
         base.Load();
+
+        subFloorFill = new Box
+        {
+            RelativeSizeAxes = Axes.X,
+            Position = new Vector2(0f, tile_height - 2f),
+            Size = new Vector2(1f, 160f),
+            Color = Color4.FromRgba(0xA46634FF),
+            Depth = 5f,
+        };
+        Add(subFloorFill);
 
         var envTexture = textures.Get("environment-sheet");
 
@@ -47,7 +58,8 @@ internal sealed partial class ScrollingGround : Container
                 Sampler = TextureSamplerParameters.NEAREST_CLAMP,
                 Position = new Vector2(i * tile_width, 0f),
                 Size = new Vector2(tile_width, tile_height),
-                Color = Color4.FromRgba(0x535863FF),
+                Color = Color4.WHITE,
+                Depth = 0f,
             };
             tiles[i] = tile;
             Add(tile);
@@ -56,9 +68,11 @@ internal sealed partial class ScrollingGround : Container
 
     public void SetNightMode(bool night)
     {
-        var tint = night ? Color4.FromRgba(0xC5D0E0FF) : Color4.FromRgba(0x535863FF);
+        var tileTint = night ? Color4.FromRgba(0x6E7896FF) : Color4.WHITE;
         for (var i = 0; i < tiles.Length; i++)
-            tiles[i]?.Color = tint;
+            tiles[i]?.Color = tileTint;
+
+        subFloorFill?.Color = night ? Color4.FromRgba(0x404258FF) : Color4.FromRgba(0xA46634FF);
     }
 
     public void Step(float deltaSeconds, float worldSpeed)
