@@ -46,6 +46,24 @@ internal static class DiagnosticDescriptors
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    private const string testing_category = "Testing";
+
+    public static readonly DiagnosticDescriptor INVALID_TEST_SCENE_REGISTRY_TARGET = new(
+        id: "KJTS001",
+        title: "Invalid [TestSceneRegistry] target",
+        messageFormat: "Type '{0}' uses [TestSceneRegistry] and must be a non-generic partial class with partial enclosing types",
+        category: testing_category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor INVALID_TEST_SCENE_TARGET = new(
+        id: "KJTS002",
+        title: "Invalid [TestScene] target",
+        messageFormat: "[TestScene] cannot be applied to '{0}': {1}",
+        category: testing_category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public static DiagnosticDescriptor GetDescriptor(DiagnosticRule rule)
     {
         return rule switch
@@ -55,6 +73,8 @@ internal static class DiagnosticDescriptors
             DiagnosticRule.InvalidCachedTarget => INVALID_CACHED_TARGET,
             DiagnosticRule.InvalidCachedAsType => INVALID_CACHED_AS_TYPE,
             DiagnosticRule.UnsupportedContainingType => UNSUPPORTED_CONTAINING_TYPE,
+            DiagnosticRule.InvalidTestSceneRegistryTarget => INVALID_TEST_SCENE_REGISTRY_TARGET,
+            DiagnosticRule.InvalidTestSceneTarget => INVALID_TEST_SCENE_TARGET,
             _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null),
         };
     }
@@ -67,4 +87,6 @@ internal enum DiagnosticRule : byte
     InvalidCachedTarget = 3,
     InvalidCachedAsType = 4,
     UnsupportedContainingType = 5,
+    InvalidTestSceneRegistryTarget = 6,
+    InvalidTestSceneTarget = 7,
 }
