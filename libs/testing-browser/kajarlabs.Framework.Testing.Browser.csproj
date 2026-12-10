@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Interactive visual TestBrowser runner built on kajarlabs.Framework.UI for browsing and stepping through TestScene suites.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="kajarlabs.Framework.Testing.Browser.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\testing\kajarlabs.Framework.Testing.csproj" />
+    <ProjectReference Include="..\ui\kajarlabs.Framework.UI.csproj" />
+    <ProjectReference Include="..\code-analysis\kajarlabs.Framework.CodeAnalysis.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+</Project>

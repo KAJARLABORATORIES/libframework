@@ -16,12 +16,14 @@
     <Project Path="tests/framework/kajarlabs.Framework.Tests.csproj" />
     <Project Path="tests/transforms/kajarlabs.Framework.Scene.Transforms.Tests.csproj" />
     <Project Path="tests/testing/kajarlabs.Framework.Testing.Tests.csproj" />
+    <Project Path="tests/testing-browser/kajarlabs.Framework.Testing.Browser.Tests.csproj" />
     <Project Path="tests/testing-xunit/kajarlabs.Framework.Testing.Xunit.Tests.csproj" />
     <Project Path="tests/ui/kajarlabs.Framework.UI.Tests.csproj" />
   </Folder>
   <Project Path="libs/framework/kajarlabs.Framework.csproj" />
   <Project Path="libs/transforms/kajarlabs.Framework.Scene.Transforms.csproj" />
   <Project Path="libs/testing/kajarlabs.Framework.Testing.csproj" />
+  <Project Path="libs/testing-browser/kajarlabs.Framework.Testing.Browser.csproj" />
   <Project Path="libs/testing-xunit/kajarlabs.Framework.Testing.Xunit.csproj" />
   <Project Path="libs/ui/kajarlabs.Framework.UI.csproj" />
   <Project Path="libs/code-analysis/kajarlabs.Framework.CodeAnalysis.csproj" />
