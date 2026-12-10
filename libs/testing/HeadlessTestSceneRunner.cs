@@ -85,12 +85,10 @@ public static class HeadlessTestSceneRunner
             EnableFileLogging = false,
         };
 
-        var startTimestamp = Stopwatch.GetTimestamp();
-
         try
         {
             using var host = new HeadlessGameHost(hostOptions);
-            using var game = new RunnerGame(factory, resolvedName, effectiveOptions, startTimestamp);
+            using var game = new RunnerGame(factory, resolvedName, effectiveOptions);
 
             try
             {
@@ -101,7 +99,7 @@ public static class HeadlessTestSceneRunner
                 return TestSceneRunResult.CreateHostFailure(
                     game.ActiveScene,
                     resolvedName,
-                    Stopwatch.GetElapsedTime(startTimestamp),
+                    game.GetElapsedWallTime(),
                     ex);
             }
 
@@ -111,7 +109,7 @@ public static class HeadlessTestSceneRunner
             return TestSceneRunResult.CreateHostFailure(
                 game.ActiveScene,
                 resolvedName,
-                Stopwatch.GetElapsedTime(startTimestamp),
+                game.GetElapsedWallTime(),
                 new InvalidOperationException("Host exited before TestScene execution completed."));
         }
         finally
@@ -142,21 +140,23 @@ public static class HeadlessTestSceneRunner
         private readonly Func<TestScene> factory;
         private readonly string sceneName;
         private readonly HeadlessTestOptions options;
-        private readonly long startTimestamp;
 
         private Container? viewportHost;
+        private long startTimestamp;
 
-        public RunnerGame(Func<TestScene> factory, string sceneName, HeadlessTestOptions options, long startTimestamp)
+        public RunnerGame(Func<TestScene> factory, string sceneName, HeadlessTestOptions options)
         {
             this.factory = factory;
             this.sceneName = sceneName;
             this.options = options;
-            this.startTimestamp = startTimestamp;
         }
 
         public TestScene? ActiveScene { get; private set; }
 
         public TestSceneRunResult? CapturedResult { get; private set; }
+
+        public TimeSpan GetElapsedWallTime()
+            => startTimestamp != 0 ? Stopwatch.GetElapsedTime(startTimestamp) : TimeSpan.Zero;
 
         protected override void Load()
         {
@@ -171,6 +171,7 @@ public static class HeadlessTestSceneRunner
             viewportHost.Add(scene);
             Root.Add(viewportHost);
 
+            startTimestamp = Stopwatch.GetTimestamp();
             scene.Steps.RunAll();
         }
 
@@ -180,15 +181,14 @@ public static class HeadlessTestSceneRunner
                 return;
 
             var runner = scene.Steps;
+            var elapsed = GetElapsedWallTime();
 
             if (runner.State is StepRunnerState.Completed or StepRunnerState.Failed)
             {
-                CapturedResult = TestSceneRunResult.FromScene(scene, sceneName, Stopwatch.GetElapsedTime(startTimestamp));
+                CapturedResult = TestSceneRunResult.FromScene(scene, sceneName, elapsed);
                 Exit();
                 return;
             }
-
-            var elapsed = Stopwatch.GetElapsedTime(startTimestamp);
 
             if (elapsed.TotalMilliseconds >= options.SceneTimeoutMs)
             {

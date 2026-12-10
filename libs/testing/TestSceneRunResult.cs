@@ -124,6 +124,7 @@ public sealed class TestSceneRunResult
         string sceneName,
         TimeSpan wallTime,
         Exception? overrideFailure = null,
+        int? overrideFailedStepIndex = null,
         string? overrideFailedStepDescription = null)
     {
         var steps = scene.Steps;
@@ -158,7 +159,7 @@ public sealed class TestSceneRunResult
             PassedSteps = passedMain,
             TearDownStepsTotal = tearDownSteps.Count,
             TearDownStepsPassed = passedTearDown,
-            FailedStepIndex = steps.FailedStepIndex,
+            FailedStepIndex = overrideFailedStepIndex ?? steps.FailedStepIndex,
             FailedStepDescription = overrideFailedStepDescription ?? steps.FailedStep?.Description,
             ElapsedFrames = steps.ElapsedFrames,
             SceneClockTimeMs = scene.SceneClock.CurrentTime,
@@ -175,9 +176,12 @@ public sealed class TestSceneRunResult
         TimeSpan wallTime)
     {
         var runner = scene.Steps;
-        var currentStepDescription = runner.CurrentStepIndex >= 0 && runner.CurrentStepIndex < runner.Steps.Count
-            ? runner.Steps[runner.CurrentStepIndex].Description
-            : null;
+        var targetIndex = runner.CurrentStepIndex < 0 && runner.Steps.Count > 0
+            ? 0
+            : runner.CurrentStepIndex;
+        var hasStep = targetIndex >= 0 && targetIndex < runner.Steps.Count;
+        var currentStepDescription = hasStep ? runner.Steps[targetIndex].Description : null;
+        var failedStepIndex = hasStep ? targetIndex : -1;
 
         var timeoutMessage = string.Create(
             CultureInfo.InvariantCulture,
@@ -188,6 +192,7 @@ public sealed class TestSceneRunResult
             sceneName,
             wallTime,
             overrideFailure: new TestAssertionException(timeoutMessage),
+            overrideFailedStepIndex: failedStepIndex,
             overrideFailedStepDescription: currentStepDescription);
     }
 
