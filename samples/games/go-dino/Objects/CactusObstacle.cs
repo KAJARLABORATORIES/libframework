@@ -15,7 +15,7 @@ internal enum CactusVariant
 }
 
 /// <summary>
-/// Ground cactus obstacle with small, tall, and double-cluster variants.
+/// Ground cactus obstacle with small, tall, and blooming double-cluster 16-bit variants.
 /// </summary>
 internal sealed partial class CactusObstacle : Obstacle
 {
@@ -38,8 +38,8 @@ internal sealed partial class CactusObstacle : Obstacle
         this.variant = variant;
         this.nightMode = nightMode;
 
-        var size = variant == CactusVariant.Small ? 128f : 136f;
-        var bottomOffset = variant == CactusVariant.Small ? 112f : 119f;
+        var size = variant == CactusVariant.Small ? 140f : 160f;
+        var bottomOffset = variant == CactusVariant.Small ? 126f : 144f;
 
         Size = new Vector2(size);
         Position = new Vector2(spawnX, ScrollingGround.HORIZON_Y - bottomOffset);
@@ -47,10 +47,10 @@ internal sealed partial class CactusObstacle : Obstacle
 
     public override RectangleF Hitbox => variant switch
     {
-        CactusVariant.Small => new RectangleF(X + 38f, Y + 34f, 52f, 76f),
-        CactusVariant.Tall => new RectangleF(X + 36f, Y + 16f, 64f, 100f),
-        CactusVariant.Double => new RectangleF(X + 20f, Y + 24f, 96f, 92f),
-        _ => new RectangleF(X + 36f, Y + 28f, 56f, 80f),
+        CactusVariant.Small => new RectangleF(X + 44f, Y + 40f, 52f, 84f),
+        CactusVariant.Tall => new RectangleF(X + 42f, Y + 18f, 68f, 122f),
+        CactusVariant.Double => new RectangleF(X + 20f, Y + 28f, 114f, 112f),
+        _ => new RectangleF(X + 40f, Y + 32f, 60f, 92f),
     };
 
     protected override void Load()
@@ -77,5 +77,5 @@ internal sealed partial class CactusObstacle : Obstacle
     }
 
     private static Color4 getTint(bool night)
-        => night ? Color4.FromRgba(0x9FE0A8FF) : Color4.FromRgba(0x2E5E40FF);
+        => night ? Color4.FromRgba(0xB8CBE6FF) : Color4.WHITE;
 }

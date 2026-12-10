@@ -32,7 +32,9 @@ internal sealed class ScoreHud : Container
             Origin = Anchor.TopLeft,
             Text = "SPD 1.0x  |  SFX ON [M]  |  BGM ON [B]  |  PAUSE [P]",
             Font = FontUsage.DEFAULT.With(size: 22f, weight: "SemiBold", fixedWidth: true),
-            Color = Color4.FromRgba(0x5B6370FF),
+            Color = Color4.FromRgba(0x1E293BFF),
+            Shadow = true,
+            ShadowOffset = new Vector2(1f, 2f),
         };
 
         var scoreContainer = new Container
@@ -49,7 +51,9 @@ internal sealed class ScoreHud : Container
             Position = new Vector2(0f, 0f),
             Text = "HI 00000",
             Font = FontUsage.DEFAULT.With(size: 38f, weight: "Bold", fixedWidth: true),
-            Color = Color4.FromRgba(0x747C88FF),
+            Color = Color4.FromRgba(0x334155FF),
+            Shadow = true,
+            ShadowOffset = new Vector2(1f, 2f),
         };
 
         scoreLabel = new SpriteText
@@ -59,7 +63,9 @@ internal sealed class ScoreHud : Container
             Position = new Vector2(225f, 0f),
             Text = "00000",
             Font = FontUsage.DEFAULT.With(size: 38f, weight: "Bold", fixedWidth: true),
-            Color = Color4.FromRgba(0x2D333BFF),
+            Color = Color4.FromRgba(0x0F172AFF),
+            Shadow = true,
+            ShadowOffset = new Vector2(1f, 2f),
         };
 
         scoreContainer.AddRange([highScoreLabel, scoreLabel]);
@@ -121,8 +127,8 @@ internal sealed class ScoreHud : Container
 
     public void SetNightMode(bool night)
     {
-        scoreLabel.Color = night ? Color4.FromRgba(0xE6EDF3FF) : Color4.FromRgba(0x2D333BFF);
-        highScoreLabel.Color = night ? Color4.FromRgba(0x8B949EFF) : Color4.FromRgba(0x747C88FF);
-        statusLabel.Color = night ? Color4.FromRgba(0x9BA7B8FF) : Color4.FromRgba(0x5B6370FF);
+        scoreLabel.Color = night ? Color4.FromRgba(0xF8FAFCFF) : Color4.FromRgba(0x0F172AFF);
+        highScoreLabel.Color = night ? Color4.FromRgba(0x94A3B8FF) : Color4.FromRgba(0x334155FF);
+        statusLabel.Color = night ? Color4.FromRgba(0xCBD5E1FF) : Color4.FromRgba(0x1E293BFF);
     }
 }

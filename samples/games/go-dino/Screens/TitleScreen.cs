@@ -25,6 +25,7 @@ internal sealed partial class TitleScreen : DinoScreen, IKeyBindingHandler<GoDin
         base.Load();
 
         var backdrop = new DayNightBackdrop();
+        var desert = new ParallaxDesertLayer();
         var clouds = new ParallaxCloudLayer();
         var ground = new ScrollingGround();
         var previewDino = new DinoPlayer();
@@ -54,7 +55,9 @@ internal sealed partial class TitleScreen : DinoScreen, IKeyBindingHandler<GoDin
             Origin = Anchor.TopCentre,
             Text = "G O   D I N O !",
             Font = FontUsage.DEFAULT.With(size: 84f, weight: "Bold"),
-            Color = Color4.FromRgba(0x24292FFF),
+            Color = Color4.FromRgba(0x0F172AFF),
+            Shadow = true,
+            ShadowOffset = new Vector2(2f, 4f),
         };
 
         var subtitleLabel = new SpriteText
@@ -63,7 +66,7 @@ internal sealed partial class TitleScreen : DinoScreen, IKeyBindingHandler<GoDin
             Origin = Anchor.TopCentre,
             Text = "Chrome Dino-inspired 16:9 Endless Runner",
             Font = FontUsage.DEFAULT.With(size: 26f, weight: "SemiBold"),
-            Color = Color4.FromRgba(0x57606AFF),
+            Color = Color4.FromRgba(0x1E293BFF),
         };
 
         bestScoreLabel = new SpriteText
@@ -72,7 +75,7 @@ internal sealed partial class TitleScreen : DinoScreen, IKeyBindingHandler<GoDin
             Origin = Anchor.TopCentre,
             Text = "BEST 00000",
             Font = FontUsage.DEFAULT.With(size: 30f, weight: "Bold", fixedWidth: true),
-            Color = Color4.FromRgba(0x1F6FEBFF),
+            Color = Color4.FromRgba(0x0F4C81FF),
         };
 
         var startButton = new Button
@@ -117,13 +120,15 @@ internal sealed partial class TitleScreen : DinoScreen, IKeyBindingHandler<GoDin
             Y = -42f,
             Text = "Jump: Space / Up / W / Click   |   Duck / Fast-Fall: Down / S   |   Pause: P / Esc   |   SFX: M   |   Music: B",
             Font = FontUsage.DEFAULT.With(size: 22f, weight: "SemiBold"),
-            Color = Color4.FromRgba(0x424A53FF),
+            Color = Color4.FromRgba(0xFEF3C7FF),
+            Shadow = true,
+            ShadowOffset = new Vector2(1f, 2f),
         };
 
         flow.AddRange([titleLabel, subtitleLabel, bestScoreLabel, startButton, quitButton, audioStatusLabel]);
         heroCard.Add(flow);
 
-        AddRange([backdrop, clouds, ground, previewDino, heroCard, controlsHint]);
+        AddRange([backdrop, desert, clouds, ground, previewDino, heroCard, controlsHint]);
 
         refreshSummary();
     }

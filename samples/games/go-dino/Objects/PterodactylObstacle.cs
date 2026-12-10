@@ -19,7 +19,7 @@ internal enum PterodactylAltitude
 /// </summary>
 internal sealed partial class PterodactylObstacle : Obstacle
 {
-    private const float sprite_size = 128f;
+    private const float sprite_size = 140f;
     private const float flap_interval = 0.16f;
 
     private static readonly RectangleF flap_up_uv = new(3f / 5f, 0f, 1f / 5f, 1f);
@@ -39,17 +39,17 @@ internal sealed partial class PterodactylObstacle : Obstacle
 
         var topY = altitude switch
         {
-            PterodactylAltitude.Low => ScrollingGround.HORIZON_Y - 114f,
-            PterodactylAltitude.Mid => ScrollingGround.HORIZON_Y - 142f,
-            PterodactylAltitude.High => ScrollingGround.HORIZON_Y - 235f,
-            _ => ScrollingGround.HORIZON_Y - 142f,
+            PterodactylAltitude.Low => ScrollingGround.HORIZON_Y - 110f,
+            PterodactylAltitude.Mid => ScrollingGround.HORIZON_Y - 148f,
+            PterodactylAltitude.High => ScrollingGround.HORIZON_Y - 245f,
+            _ => ScrollingGround.HORIZON_Y - 148f,
         };
 
         Size = new Vector2(sprite_size);
         Position = new Vector2(spawnX, topY);
     }
 
-    public override RectangleF Hitbox => new(X + 18f, Y + 34f, 84f, 38f);
+    public override RectangleF Hitbox => new(X + 18f, Y + 34f, 88f, 36f);
 
     protected override void Load()
     {
@@ -88,5 +88,5 @@ internal sealed partial class PterodactylObstacle : Obstacle
     }
 
     private static Color4 getTint(bool night)
-        => night ? Color4.FromRgba(0xE8B4B8FF) : Color4.FromRgba(0x5B4B66FF);
+        => night ? Color4.FromRgba(0xD8DCF0FF) : Color4.WHITE;
 }

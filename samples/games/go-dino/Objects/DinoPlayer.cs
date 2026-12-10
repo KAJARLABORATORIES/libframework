@@ -9,14 +9,14 @@ namespace kajarlabs.Framework.Samples.GoDino.Objects;
 
 /// <summary>
 /// The player-controlled T-Rex handling variable-height jumps, fast-fall, ducking,
-/// sprite-sheet frame animation, and forgiving AABB collision bounds.
+/// 16-bit sprite-sheet animation, and forgiving AABB collision bounds.
 /// </summary>
 internal sealed partial class DinoPlayer : Container
 {
     public const float SPRITE_WIDTH = 160f;
     public const float SPRITE_HEIGHT = 120f;
     public const float DEFAULT_X = 180f;
-    public const float GROUND_TOP_Y = ScrollingGround.HORIZON_Y - 105f;
+    public const float GROUND_TOP_Y = ScrollingGround.HORIZON_Y - 100f;
 
     private const float jump_velocity = -1140f;
     private const float gravity = 3200f;
@@ -54,14 +54,20 @@ internal sealed partial class DinoPlayer : Container
 
     public float VerticalVelocity { get; private set; }
 
+    public bool JustLanded { get; private set; }
+
+    public bool JustStepped { get; private set; }
+
+    public Vector2 FeetPosition => new(X + 74f, Y + 100f);
+
     public RectangleF Hitbox
     {
         get
         {
             if (State == DinoState.Ducking)
-                return new RectangleF(X + 24f, Y + 46f, 110f, 54f);
+                return new RectangleF(X + 24f, Y + 48f, 110f, 50f);
 
-            return new RectangleF(X + 36f, Y + 16f, 76f, 84f);
+            return new RectangleF(X + 42f, Y + 16f, 68f, 80f);
         }
     }
 
@@ -76,7 +82,7 @@ internal sealed partial class DinoPlayer : Container
             Texture = textures.Get("dino-sheet"),
             TextureCoords = frame_uvs[0],
             Sampler = TextureSamplerParameters.NEAREST_CLAMP,
-            Color = Color4.FromRgba(0x2D333BFF),
+            Color = Color4.WHITE,
         };
 
         Add(sprite);
@@ -84,7 +90,7 @@ internal sealed partial class DinoPlayer : Container
 
     public void SetNightMode(bool night)
     {
-        sprite?.Color = night ? Color4.FromRgba(0xE6EDF3FF) : Color4.FromRgba(0x2D333BFF);
+        sprite?.Color = night ? Color4.FromRgba(0xD2DEEEFF) : Color4.WHITE;
     }
 
     public void StartRunning()
@@ -97,10 +103,7 @@ internal sealed partial class DinoPlayer : Container
 
     public bool TryJump()
     {
-        if (State == DinoState.Crashed)
-            return false;
-
-        if (!IsGrounded)
+        if (State == DinoState.Crashed || !IsGrounded)
             return false;
 
         VerticalVelocity = jump_velocity;
@@ -119,7 +122,7 @@ internal sealed partial class DinoPlayer : Container
     {
         duckHeld = ducking;
 
-        if (State == DinoState.Crashed || State == DinoState.Idle)
+        if (State is DinoState.Crashed or DinoState.Idle)
             return;
 
         if (IsGrounded)
@@ -133,6 +136,8 @@ internal sealed partial class DinoPlayer : Container
     {
         State = DinoState.Crashed;
         duckHeld = false;
+        JustLanded = false;
+        JustStepped = false;
         updateSpriteFrame();
     }
 
@@ -143,12 +148,17 @@ internal sealed partial class DinoPlayer : Container
         animTimer = 0f;
         animStep = 0;
         duckHeld = false;
+        JustLanded = false;
+        JustStepped = false;
         State = startRunning ? DinoState.Running : DinoState.Idle;
         updateSpriteFrame();
     }
 
     public void Step(float deltaSeconds, float speedScale)
     {
+        JustLanded = false;
+        JustStepped = false;
+
         if (State is DinoState.Idle or DinoState.Crashed)
             return;
 
@@ -163,6 +173,7 @@ internal sealed partial class DinoPlayer : Container
                 Y = GROUND_TOP_Y;
                 VerticalVelocity = 0f;
                 State = duckHeld ? DinoState.Ducking : DinoState.Running;
+                JustLanded = true;
             }
             else
             {
@@ -182,6 +193,7 @@ internal sealed partial class DinoPlayer : Container
             {
                 animTimer -= interval;
                 animStep ^= 1;
+                JustStepped = true;
             }
         }
 
