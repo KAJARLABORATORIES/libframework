@@ -10,13 +10,19 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="xunit.v3.mtp-v2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\libs\framework\kajarlabs.Framework.csproj" />
     <ProjectReference Include="..\..\libs\testing\kajarlabs.Framework.Testing.csproj" />
-    <ProjectReference Include="..\..\libs\code-analysis\kajarlabs.Framework.CodeAnalysis.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
+    <ProjectReference Update="..\..\libs\code-analysis\kajarlabs.Framework.CodeAnalysis.csproj"
+                      OutputItemType=""
+                      ReferenceOutputAssembly="true" />
   </ItemGroup>
+  <Target Name="AddGeneratorAsAnalyzer" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Include="@(ReferencePath)" Condition="'%(Filename)' == 'kajarlabs.Framework.CodeAnalysis'" />
+    </ItemGroup>
+  </Target>
 </Project>
