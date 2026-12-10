@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Label="C#">
+    <OutputType>Exe</OutputType>
+    <RootNamespace>kajarlabs.Framework.Samples.GoDino</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\libs\framework\kajarlabs.Framework.csproj" />
+    <ProjectReference Include="..\..\..\libs\transforms\kajarlabs.Framework.Scene.Transforms.csproj" />
+    <ProjectReference Include="..\..\..\libs\ui\kajarlabs.Framework.UI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Textures\*" />
+    <EmbeddedResource Include="Assets\Samples\*" />
+    <EmbeddedResource Include="Assets\Tracks\*" />
+  </ItemGroup>
+</Project>
