@@ -77,16 +77,14 @@ internal sealed partial class PterodactylObstacle : Obstacle
         {
             flapTimer -= flap_interval;
             wingUp = !wingUp;
-            if (sprite is not null)
-                sprite.TextureCoords = wingUp ? flap_up_uv : flap_down_uv;
+            sprite?.TextureCoords = wingUp ? flap_up_uv : flap_down_uv;
         }
     }
 
     public override void SetNightMode(bool night)
     {
         nightMode = night;
-        if (sprite is not null)
-            sprite.Color = getTint(night);
+        sprite?.Color = getTint(night);
     }
 
     private static Color4 getTint(bool night)

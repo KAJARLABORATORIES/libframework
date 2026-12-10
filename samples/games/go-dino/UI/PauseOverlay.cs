@@ -100,13 +100,13 @@ internal sealed class PauseOverlay : Container
 
     public void Show()
     {
-        ClearTransforms();
+        this.ClearTransforms();
         this.FadeTo(1f, 140.0, Easing.OutCubic);
     }
 
     public void Hide(bool immediate = false)
     {
-        ClearTransforms();
+        this.ClearTransforms();
         if (immediate)
             Alpha = 0f;
         else

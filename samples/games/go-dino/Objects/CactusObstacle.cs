@@ -73,8 +73,7 @@ internal sealed partial class CactusObstacle : Obstacle
     public override void SetNightMode(bool night)
     {
         nightMode = night;
-        if (sprite is not null)
-            sprite.Color = getTint(night);
+        sprite?.Color = getTint(night);
     }
 
     private static Color4 getTint(bool night)

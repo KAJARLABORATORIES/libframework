@@ -38,11 +38,9 @@ internal sealed partial class DinoPlayer : Container
     private TextureCache textures { get; set; } = null!;
 
     private Sprite sprite = null!;
-    private float velocityY;
     private float animTimer;
     private int animStep;
     private bool duckHeld;
-    private bool jumpHeld;
 
     public DinoPlayer()
     {
@@ -54,7 +52,7 @@ internal sealed partial class DinoPlayer : Container
 
     public bool IsGrounded => Y >= GROUND_TOP_Y - 0.01f;
 
-    public float VerticalVelocity => velocityY;
+    public float VerticalVelocity { get; private set; }
 
     public RectangleF Hitbox
     {
@@ -86,8 +84,7 @@ internal sealed partial class DinoPlayer : Container
 
     public void SetNightMode(bool night)
     {
-        if (sprite is not null)
-            sprite.Color = night ? Color4.FromRgba(0xE6EDF3FF) : Color4.FromRgba(0x2D333BFF);
+        sprite?.Color = night ? Color4.FromRgba(0xE6EDF3FF) : Color4.FromRgba(0x2D333BFF);
     }
 
     public void StartRunning()
@@ -103,12 +100,10 @@ internal sealed partial class DinoPlayer : Container
         if (State == DinoState.Crashed)
             return false;
 
-        jumpHeld = true;
-
         if (!IsGrounded)
             return false;
 
-        velocityY = jump_velocity;
+        VerticalVelocity = jump_velocity;
         State = DinoState.Jumping;
         updateSpriteFrame();
         return true;
@@ -116,10 +111,8 @@ internal sealed partial class DinoPlayer : Container
 
     public void ReleaseJump()
     {
-        jumpHeld = false;
-
-        if (State == DinoState.Jumping && velocityY < early_release_velocity_cap)
-            velocityY = early_release_velocity_cap;
+        if (State == DinoState.Jumping && VerticalVelocity < early_release_velocity_cap)
+            VerticalVelocity = early_release_velocity_cap;
     }
 
     public void SetDucking(bool ducking)
@@ -139,7 +132,6 @@ internal sealed partial class DinoPlayer : Container
     public void Crash()
     {
         State = DinoState.Crashed;
-        jumpHeld = false;
         duckHeld = false;
         updateSpriteFrame();
     }
@@ -147,11 +139,10 @@ internal sealed partial class DinoPlayer : Container
     public void Reset(bool startRunning = false)
     {
         Y = GROUND_TOP_Y;
-        velocityY = 0f;
+        VerticalVelocity = 0f;
         animTimer = 0f;
         animStep = 0;
         duckHeld = false;
-        jumpHeld = false;
         State = startRunning ? DinoState.Running : DinoState.Idle;
         updateSpriteFrame();
     }
@@ -161,16 +152,16 @@ internal sealed partial class DinoPlayer : Container
         if (State is DinoState.Idle or DinoState.Crashed)
             return;
 
-        if (!IsGrounded || velocityY < 0f)
+        if (!IsGrounded || VerticalVelocity < 0f)
         {
             var activeGravity = duckHeld ? fast_fall_gravity : gravity;
-            velocityY += activeGravity * deltaSeconds;
-            Y += velocityY * deltaSeconds;
+            VerticalVelocity += activeGravity * deltaSeconds;
+            Y += VerticalVelocity * deltaSeconds;
 
             if (Y >= GROUND_TOP_Y)
             {
                 Y = GROUND_TOP_Y;
-                velocityY = 0f;
+                VerticalVelocity = 0f;
                 State = duckHeld ? DinoState.Ducking : DinoState.Running;
             }
             else

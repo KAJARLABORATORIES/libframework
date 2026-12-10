@@ -124,7 +124,7 @@ internal sealed class GameOverOverlay : Container
             $"SCORE {Math.Clamp(score, 0, 99999):D5}  |  BEST {Math.Clamp(highScore, 0, 99999):D5}");
         recordBadge.Alpha = isNewRecord ? 1f : 0f;
 
-        ClearTransforms();
+        this.ClearTransforms();
         card.ClearTransforms();
         card.Scale = new Vector2(0.92f);
         this.FadeTo(1f, 180.0, Easing.OutCubic);
@@ -133,7 +133,7 @@ internal sealed class GameOverOverlay : Container
 
     public void Hide(bool immediate = false)
     {
-        ClearTransforms();
+        this.ClearTransforms();
         if (immediate)
             Alpha = 0f;
         else
