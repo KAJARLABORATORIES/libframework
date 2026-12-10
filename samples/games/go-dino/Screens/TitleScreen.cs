@@ -34,15 +34,17 @@ internal sealed partial class TitleScreen : DinoScreen, IKeyBindingHandler<GoDin
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
             Y = -120f,
-            AutoSizeAxes = Axes.Both,
+            Width = 1000f,
+            AutoSizeAxes = Axes.Y,
         };
 
         var flow = new FillFlowContainer
         {
-            Anchor = Anchor.Centre,
-            Origin = Anchor.Centre,
+            Anchor = Anchor.TopCentre,
+            Origin = Anchor.TopCentre,
             Direction = FillDirection.Vertical,
-            AutoSizeAxes = Axes.Both,
+            Width = 1000f,
+            AutoSizeAxes = Axes.Y,
             Spacing = new Vector2(0f, 18f),
         };
 

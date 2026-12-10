@@ -110,6 +110,12 @@ internal sealed partial class DayNightBackdrop : Container
 
     public void SetNightMode(bool night, bool immediate = false)
     {
+        if (nightSky is null || nightCelestials is null)
+        {
+            IsNight = night;
+            return;
+        }
+
         if (IsNight == night && !immediate)
             return;
 

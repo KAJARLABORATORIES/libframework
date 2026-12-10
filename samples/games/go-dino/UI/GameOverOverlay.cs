@@ -54,7 +54,8 @@ internal sealed class GameOverOverlay : Container
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
             Direction = FillDirection.Vertical,
-            AutoSizeAxes = Axes.Both,
+            Width = 500f,
+            AutoSizeAxes = Axes.Y,
             Spacing = new Vector2(0f, 16f),
         };
 

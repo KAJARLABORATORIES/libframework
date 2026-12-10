@@ -58,7 +58,7 @@ internal sealed partial class ScrollingGround : Container
     {
         var tint = night ? Color4.FromRgba(0xC5D0E0FF) : Color4.FromRgba(0x535863FF);
         for (var i = 0; i < tiles.Length; i++)
-            tiles[i].Color = tint;
+            tiles[i]?.Color = tint;
     }
 
     public void Step(float deltaSeconds, float worldSpeed)
@@ -78,6 +78,6 @@ internal sealed partial class ScrollingGround : Container
     public void Reset()
     {
         for (var i = 0; i < tiles.Length; i++)
-            tiles[i].X = i * tile_width;
+            tiles[i]?.X = i * tile_width;
     }
 }

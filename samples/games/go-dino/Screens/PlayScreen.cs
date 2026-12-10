@@ -63,7 +63,11 @@ internal sealed partial class PlayScreen : DinoScreen, IKeyBindingHandler<GoDino
         gameOverOverlay = new GameOverOverlay(RestartRun, returnToTitle);
 
         AddRange([backdrop, clouds, ground, Spawner, Player, Hud, pauseOverlay, gameOverOverlay]);
+    }
 
+    protected override void LoadComplete()
+    {
+        base.LoadComplete();
         beginFreshRun(immediateVisuals: true);
     }
 

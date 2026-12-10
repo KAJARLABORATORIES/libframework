@@ -50,7 +50,8 @@ internal sealed class PauseOverlay : Container
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
             Direction = FillDirection.Vertical,
-            AutoSizeAxes = Axes.Both,
+            Width = 420f,
+            AutoSizeAxes = Axes.Y,
             Spacing = new Vector2(0f, 18f),
         };
 
@@ -65,6 +66,8 @@ internal sealed class PauseOverlay : Container
 
         var resumeButton = new Button
         {
+            Anchor = Anchor.TopCentre,
+            Origin = Anchor.TopCentre,
             Size = new Vector2(320f, 52f),
             Text = "Resume [P / Esc]",
             Font = FontUsage.DEFAULT.With(size: 22f, weight: "SemiBold"),
@@ -76,6 +79,8 @@ internal sealed class PauseOverlay : Container
 
         var restartButton = new Button
         {
+            Anchor = Anchor.TopCentre,
+            Origin = Anchor.TopCentre,
             Size = new Vector2(320f, 52f),
             Text = "Restart Run [R]",
             Font = FontUsage.DEFAULT.With(size: 22f, weight: "SemiBold"),
@@ -84,6 +89,8 @@ internal sealed class PauseOverlay : Container
 
         var titleButton = new Button
         {
+            Anchor = Anchor.TopCentre,
+            Origin = Anchor.TopCentre,
             Size = new Vector2(320f, 52f),
             Text = "Back to Title",
             Font = FontUsage.DEFAULT.With(size: 22f, weight: "SemiBold"),

@@ -60,7 +60,7 @@ internal sealed partial class ParallaxCloudLayer : Container
     {
         var tint = night ? Color4.FromRgba(0x323D52FF) : Color4.FromRgba(0xCED6E0FF);
         for (var i = 0; i < clouds.Length; i++)
-            clouds[i].Color = tint;
+            clouds[i]?.Color = tint;
     }
 
     public void Step(float deltaSeconds, float worldSpeed)
@@ -79,6 +79,6 @@ internal sealed partial class ParallaxCloudLayer : Container
     public void Reset()
     {
         for (var i = 0; i < initial_clouds.Length; i++)
-            clouds[i].X = initial_clouds[i].X;
+            clouds[i]?.X = initial_clouds[i].X;
     }
 }

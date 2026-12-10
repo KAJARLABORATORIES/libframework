@@ -16,9 +16,6 @@ namespace kajarlabs.Framework.Samples.GoDino;
 [Cached]
 internal sealed partial class GoDinoGame : Game
 {
-    [Cached]
-    private readonly DinoAudioController audioController = new();
-
     private readonly TimeSpan? autoExitAfter;
     private double elapsedRunMs;
     private bool exitRequested;
@@ -35,6 +32,9 @@ internal sealed partial class GoDinoGame : Game
 
     public HighScoreStore HighScoreStore { get; private set; } = null!;
 
+    [Cached]
+    public DinoAudioController AudioController { get; } = new();
+
     public ScreenStack ScreenStack { get; private set; } = null!;
 
     public AspectScaleContainer ScaleContainer { get; private set; } = null!;
@@ -50,7 +50,7 @@ internal sealed partial class GoDinoGame : Game
         var keyBindings = new GoDinoKeyBindingContainer();
         keyBindings.Add(ScaleContainer);
 
-        Root.AddRange([audioController, keyBindings]);
+        Root.AddRange([AudioController, keyBindings]);
     }
 
     protected override void Update()

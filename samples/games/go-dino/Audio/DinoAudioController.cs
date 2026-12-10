@@ -29,6 +29,8 @@ internal sealed partial class DinoAudioController : Drawable
 
     public BindableBool IsMusicEnabled { get; } = new(true);
 
+    public bool HasLoadedAllAssets { get; private set; }
+
     protected override void Load()
     {
         base.Load();
@@ -44,15 +46,26 @@ internal sealed partial class DinoAudioController : Drawable
             musicTrack.Volume.Value = 0.45;
         }
 
+        HasLoadedAllAssets = jumpSample is not null
+            && milestoneSample is not null
+            && gameOverSample is not null
+            && musicTrack is not null;
+
         IsMuted.BindValueChanged(onMuteChanged, runOnceImmediately: true);
         IsMusicEnabled.BindValueChanged(onMusicEnabledChanged, runOnceImmediately: true);
     }
 
-    public void PlayJump() => jumpSample?.Play();
+    public void PlayJump() => playIfReady(jumpSample);
 
-    public void PlayMilestone() => milestoneSample?.Play();
+    public void PlayMilestone() => playIfReady(milestoneSample);
 
-    public void PlayGameOver() => gameOverSample?.Play();
+    public void PlayGameOver() => playIfReady(gameOverSample);
+
+    private static void playIfReady(Sample? sample)
+    {
+        if (sample is { IsDisposed: false })
+            sample.Play();
+    }
 
     public void SetMusicActive(bool active)
     {
