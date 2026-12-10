@@ -95,6 +95,7 @@ public sealed class GoDinoGameplayTests : IDisposable
                         Assert.NotNull(game.Textures.Get("dino-sheet"));
                         Assert.NotNull(game.Textures.Get("obstacles-sheet"));
                         Assert.NotNull(game.Textures.Get("environment-sheet"));
+                        Assert.NotNull(game.Textures.Get("parallax-desert"));
                         Assert.True(game.AudioController.HasLoadedAllAssets);
                         SawAssetsLoaded = true;
 
