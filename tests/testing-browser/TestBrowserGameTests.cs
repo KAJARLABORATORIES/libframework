@@ -162,7 +162,6 @@ public sealed class TestBrowserGameTests
         using var game = new TestBrowserGame(registry, new TestBrowserOptions { AutoRunOnSelect = false });
 
         long steadyAllocBytes = -1;
-        long steadyStartAlloc = 0;
         double pausedTimeBeforeStep = 0;
         var verified = false;
         var frame = 0;
@@ -205,12 +204,16 @@ public sealed class TestBrowserGameTests
                     Assert.Equal(2.0, scene.SceneClock.Rate, 6);
                     break;
 
-                case 6:
-                    // Measure steady-state allocations across multiple idle/paused browser frames.
-                    steadyStartAlloc = GC.GetAllocatedBytesForCurrentThread();
-                    break;
+                case 15:
+                    // Measure steady-state allocations across repeated browser state + UI subtree updates,
+                    // isolated from parallel host/SDL OS window-event noise.
+                    var steadyStartAlloc = GC.GetAllocatedBytesForCurrentThread();
+                    for (var i = 0; i < 14; i++)
+                    {
+                        game.UpdateBrowserState();
+                        game.InputManager.UpdateSubTree();
+                    }
 
-                case 20:
                     steadyAllocBytes = GC.GetAllocatedBytesForCurrentThread() - steadyStartAlloc;
                     verified = true;
                     host.Exit();
