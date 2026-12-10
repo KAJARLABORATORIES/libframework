@@ -16,6 +16,7 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/framework/kajarlabs.Framework.Tests.csproj" />
+    <Project Path="tests/go-dino/kajarlabs.Framework.Samples.GoDino.Tests.csproj" />
     <Project Path="tests/transforms/kajarlabs.Framework.Scene.Transforms.Tests.csproj" />
     <Project Path="tests/testing/kajarlabs.Framework.Testing.Tests.csproj" />
     <Project Path="tests/testing-browser/kajarlabs.Framework.Testing.Browser.Tests.csproj" />

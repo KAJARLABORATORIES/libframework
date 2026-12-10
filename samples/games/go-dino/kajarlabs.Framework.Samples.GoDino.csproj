@@ -4,6 +4,9 @@
     <RootNamespace>kajarlabs.Framework.Samples.GoDino</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="kajarlabs.Framework.Samples.GoDino.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\..\libs\framework\kajarlabs.Framework.csproj" />
     <ProjectReference Include="..\..\..\libs\transforms\kajarlabs.Framework.Scene.Transforms.csproj" />
     <ProjectReference Include="..\..\..\libs\ui\kajarlabs.Framework.UI.csproj" />
