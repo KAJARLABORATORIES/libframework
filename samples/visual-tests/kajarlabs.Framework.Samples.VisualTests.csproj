@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Label="C#">
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\libs\testing\kajarlabs.Framework.Testing.csproj" />
+    <ProjectReference Include="..\..\libs\testing-browser\kajarlabs.Framework.Testing.Browser.csproj" />
+    <ProjectReference Include="..\..\libs\transforms\kajarlabs.Framework.Scene.Transforms.csproj" />
+    <ProjectReference Include="..\..\libs\ui\kajarlabs.Framework.UI.csproj" />
+  </ItemGroup>
+</Project>

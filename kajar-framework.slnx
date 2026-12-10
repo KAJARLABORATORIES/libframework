@@ -11,6 +11,7 @@
     <Project Path="samples/texture-loading/kajarlabs.Framework.Samples.TextureLoading.csproj" />
     <Project Path="samples/transforms-animations/kajarlabs.Framework.Samples.TransformsAnimations.csproj" />
     <Project Path="samples/ui-menu/kajarlabs.Framework.Samples.UiMenu.csproj" />
+    <Project Path="samples/visual-tests/kajarlabs.Framework.Samples.VisualTests.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/framework/kajarlabs.Framework.Tests.csproj" />
@@ -19,6 +20,7 @@
     <Project Path="tests/testing-browser/kajarlabs.Framework.Testing.Browser.Tests.csproj" />
     <Project Path="tests/testing-xunit/kajarlabs.Framework.Testing.Xunit.Tests.csproj" />
     <Project Path="tests/ui/kajarlabs.Framework.UI.Tests.csproj" />
+    <Project Path="tests/visual-tests/kajarlabs.Framework.Samples.VisualTests.Tests.csproj" />
   </Folder>
   <Project Path="libs/framework/kajarlabs.Framework.csproj" />
   <Project Path="libs/transforms/kajarlabs.Framework.Scene.Transforms.csproj" />
