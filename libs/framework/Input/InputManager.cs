@@ -95,6 +95,17 @@ public class InputManager : Container
     }
 
     /// <summary>
+    /// Resets transient pointer, keyboard, hover, drag, and focus state back to <see cref="InputState.EMPTY"/>
+    /// without disposing this <see cref="InputManager"/>.
+    /// </summary>
+    public void ResetInputState()
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        resetTransientInputState();
+        syncWindowTextInput();
+    }
+
+    /// <summary>
     /// Transitions keyboard focus to <paramref name="potentialFocusTarget"/> (or clears focus when <see langword="null"/>).
     /// </summary>
     /// <returns><see langword="true"/> if focus is now held by <paramref name="potentialFocusTarget"/>; otherwise <see langword="false"/>.</returns>
@@ -285,19 +296,26 @@ public class InputManager : Container
     {
         if (disposing && !IsDisposed)
         {
-            ChangeFocus(null);
-            clearHover();
-            endAllDragsWithoutClick();
-            pressedButtons.Clear();
-            lastClicks.Clear();
-            positionalQueue.Clear();
-            nonPositionalQueue.Clear();
-            tempTargets.Clear();
-            focusableBuffer.Clear();
+            resetTransientInputState();
             boundWindow = null;
         }
 
         base.Dispose(disposing);
+    }
+
+    private void resetTransientInputState()
+    {
+        ChangeFocus(null);
+        clearHover();
+        endAllDragsWithoutClick();
+        pressedButtons.Clear();
+        lastClicks.Clear();
+        positionalQueue.Clear();
+        nonPositionalQueue.Clear();
+        tempTargets.Clear();
+        focusableBuffer.Clear();
+        lastHoverSubTreeInvalidationId = -1;
+        CurrentState = InputState.EMPTY;
     }
 
     private bool handleMouseMotion(Vector2 position, Vector2 explicitDelta)
