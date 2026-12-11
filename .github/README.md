@@ -21,6 +21,11 @@ A lean, extensible 2D game framework for .NET.
 - **Cross-platform SDL3 & GPU rendering** — windowing and hardware-accelerated 2D rendering across Vulkan, Direct3D 12, and Metal behind a managed .NET API, with texture caching (`TextureCache`) and MSDF/raster text (`FontCache`, `SpriteText`).
 - **Composable scene, animations & testing** — hierarchical 2D scene graph (`Drawable`, `Container`, `Box`, `Sprite`), transform timelines (`kajarlabs.Framework.Scene.Transforms`), reactive bindables, unified input/key bindings, and deterministic headless testing via `HeadlessGameHost`.
 
+## Documentation
+
+- **Online Portal & API Reference**: [learn.kajar.dev/framework](https://learn.kajar.dev/framework/) · [API Reference](https://learn.kajar.dev/framework/api/)
+- **In-Repo Guides**: [Documentation Home](../docs/index.md) — [Getting Started](../docs/fundamentals/getting-started.md), [Scene Graph & Layout](../docs/core/scene-graph-and-layout.md), [Bindables & DI](../docs/bindables/bindables-and-di.md), [Testing Your Game](../docs/testing/testing-your-game.md), [Sample Walkthroughs](../docs/samples/walkthroughs.md), and [Framework Internals](../docs/internals/index.md).
+
 ## Requirements
 
 - A desktop platform (Windows, Linux, or macOS) with the [.NET 11 SDK](https://dotnet.microsoft.com/download) (see [`global.json`](../global.json)).
