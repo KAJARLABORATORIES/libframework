@@ -85,6 +85,24 @@ public sealed partial class HeadlessInputIntegrationTests : IDisposable
         Assert.Equal(["Start", "Stop"], backend.TextInputEvents.ToArray());
     }
 
+    [Fact]
+    public void HeadlessHostGetContainingInputManagerResolvesRootAndNestedInputManagers()
+    {
+        using var host = new HeadlessGameHost();
+        using var game = new ContainingInputManagerProbeGame();
+
+        host.RunFrames(game, 2);
+
+        Assert.Null(game.InputManager.GetContainingInputManager());
+        Assert.Same(game.InputManager, game.Root.GetContainingInputManager());
+        Assert.Same(game.InputManager, game.RootChildObserved);
+        Assert.Same(game.InputManager, game.PassThroughParentObserved);
+        Assert.Same(game.PassThrough, game.PassThroughChildObserved);
+        Assert.Same(game.PassThrough, game.ManualParentObserved);
+        Assert.Same(game.Manual, game.ManualChildObserved);
+        Assert.Null(game.RemovedChildObserved);
+    }
+
     private sealed partial class InteractiveSceneGame : Game
     {
         private readonly HeadlessGameHost headlessHost;
@@ -323,6 +341,54 @@ public sealed partial class HeadlessInputIntegrationTests : IDisposable
                     headlessHost.InjectTextInput("日本");
                     break;
             }
+        }
+    }
+
+    private sealed class ContainingInputManagerProbeGame : Game
+    {
+        private readonly Drawable rootChild = new();
+        private readonly Drawable passThroughChild = new();
+        private readonly Drawable manualChild = new();
+        private readonly Drawable removableChild = new();
+
+        public PassThroughInputManager PassThrough { get; } = new();
+
+        public ManualInputManager Manual { get; } = new();
+
+        public InputManager? RootChildObserved { get; private set; }
+
+        public InputManager? PassThroughParentObserved { get; private set; }
+
+        public InputManager? PassThroughChildObserved { get; private set; }
+
+        public InputManager? ManualParentObserved { get; private set; }
+
+        public InputManager? ManualChildObserved { get; private set; }
+
+        public InputManager? RemovedChildObserved { get; private set; }
+
+        protected override void Load()
+        {
+            Manual.Add(manualChild);
+            PassThrough.AddRange([passThroughChild, Manual]);
+            Root.AddRange([rootChild, PassThrough, removableChild]);
+
+            RootChildObserved = rootChild.GetContainingInputManager();
+            PassThroughParentObserved = PassThrough.GetContainingInputManager();
+            PassThroughChildObserved = passThroughChild.GetContainingInputManager();
+            ManualParentObserved = Manual.GetContainingInputManager();
+            ManualChildObserved = manualChild.GetContainingInputManager();
+
+            Root.Remove(removableChild, disposeImmediately: false);
+            RemovedChildObserved = removableChild.GetContainingInputManager();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                removableChild.Dispose();
+
+            base.Dispose(disposing);
         }
     }
 
