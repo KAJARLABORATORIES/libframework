@@ -579,6 +579,62 @@ public sealed class InputManagerTests
         Assert.Same(first, manager.FocusedDrawable);
     }
 
+    [Fact]
+    public void GetContainingInputManagerAndFindClosestParentResolveNearestEnclosingAncestor()
+    {
+        using var detached = new Drawable();
+        Assert.Null(detached.GetContainingInputManager());
+        Assert.Null(detached.FindClosestParent<Container>());
+
+        using var standaloneContainer = new Container();
+        using var standaloneChild = new Drawable();
+        standaloneContainer.Add(standaloneChild);
+        Assert.Null(standaloneChild.GetContainingInputManager());
+        Assert.Same(standaloneContainer, standaloneChild.FindClosestParent<Container>());
+
+        using var rootManager = new InputManager();
+        using var outerContainer = new Container();
+        using var directChild = new Drawable();
+        using var passThrough = new PassThroughInputManager();
+        using var passThroughContainer = new Container();
+        using var passThroughChild = new Drawable();
+        using var manualNested = new ManualInputManager();
+        using var manualChild = new Drawable();
+
+        manualNested.Add(manualChild);
+        passThroughContainer.AddRange([passThroughChild, manualNested]);
+        passThrough.Add(passThroughContainer);
+        outerContainer.AddRange([directChild, passThrough]);
+        rootManager.Add(outerContainer);
+
+        Assert.Null(rootManager.GetContainingInputManager());
+        Assert.Same(rootManager, outerContainer.GetContainingInputManager());
+        Assert.Same(rootManager, directChild.GetContainingInputManager());
+
+        // Calling on a nested InputManager returns its enclosing ancestor, never itself.
+        Assert.Same(rootManager, passThrough.GetContainingInputManager());
+        Assert.Same(passThrough, passThroughContainer.GetContainingInputManager());
+        Assert.Same(passThrough, passThroughChild.GetContainingInputManager());
+        Assert.Same(passThrough, manualNested.GetContainingInputManager());
+        Assert.Same(manualNested, manualChild.GetContainingInputManager());
+
+        // FindClosestParent skips self and resolves the nearest enclosing matching ancestor.
+        Assert.Same(passThroughContainer, manualNested.FindClosestParent<Container>());
+        Assert.Same(outerContainer, passThrough.FindClosestParent<Container>());
+        Assert.Same(manualNested, manualChild.FindClosestParent<PassThroughInputManager>());
+        Assert.Same(passThrough, manualNested.FindClosestParent<PassThroughInputManager>());
+
+        // After removal from the scene graph, ancestor lookup returns null.
+        passThroughContainer.Remove(passThroughChild, disposeImmediately: false);
+        Assert.Null(passThroughChild.GetContainingInputManager());
+        Assert.Null(passThroughChild.FindClosestParent<Container>());
+
+        outerContainer.Remove(passThrough, disposeImmediately: false);
+        Assert.Null(passThrough.GetContainingInputManager());
+        Assert.Same(passThrough, manualNested.GetContainingInputManager());
+        Assert.Same(manualNested, manualChild.GetContainingInputManager());
+    }
+
     private sealed class FocusScopingComposite : CompositeDrawable
     {
         public Drawable? BlockedChild { get; set; }

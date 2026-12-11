@@ -815,6 +815,32 @@ public class Drawable : IDisposable
     }
 
     /// <summary>
+    /// Walks <see cref="Parent"/> upward and returns the nearest enclosing ancestor of type <typeparamref name="T"/>,
+    /// or <see langword="null"/> if none exists. Does not consider this drawable itself.
+    /// </summary>
+    /// <typeparam name="T">The ancestor <see cref="Drawable"/> type to search for.</typeparam>
+    /// <returns>The closest ancestor of type <typeparamref name="T"/>, or <see langword="null"/> if not found.</returns>
+    public T? FindClosestParent<T>()
+        where T : Drawable
+    {
+        for (var current = Parent; current is not null; current = current.Parent)
+        {
+            if (current is T match)
+                return match;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Returns the nearest enclosing <see cref="InputManager"/> ancestor in the scene graph,
+    /// or <see langword="null"/> when detached or when no ancestor <see cref="InputManager"/> exists.
+    /// When called on a nested <see cref="InputManager"/>, returns its enclosing ancestor rather than itself.
+    /// </summary>
+    /// <returns>The nearest enclosing <see cref="InputManager"/> ancestor, or <see langword="null"/>.</returns>
+    public InputManager? GetContainingInputManager() => FindClosestParent<InputManager>();
+
+    /// <summary>
     /// Marks this drawable as expired at the current <see cref="Time"/> by setting <see cref="LifetimeEnd"/> to <see cref="Time"/>.
     /// </summary>
     public void Expire() => LifetimeEnd = Time;
