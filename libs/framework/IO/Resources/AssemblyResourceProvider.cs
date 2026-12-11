@@ -149,9 +149,50 @@ public sealed class AssemblyResourceProvider : IResourceProvider
         if (exactLookup.TryGetValue(normalized, out manifestName!))
             return true;
 
-        var dotKey = normalized.Contains('/') ? normalized.Replace('/', '.') : normalized;
+        var hasSlash = normalized.Contains('/');
 
-        if (!ReferenceEquals(dotKey, normalized) && exactLookup.TryGetValue(dotKey, out manifestName!))
+        if (!hasSlash)
+        {
+            if (fallbackLookup is not null && fallbackLookup.TryGetValue(normalized, out manifestName!))
+                return true;
+
+            manifestName = string.Empty;
+            return false;
+        }
+
+        if (normalized.Length <= 256)
+        {
+            Span<char> dotBuffer = stackalloc char[normalized.Length];
+            normalized.AsSpan().CopyTo(dotBuffer);
+            dotBuffer.Replace('/', '.');
+
+            if (exactLookup.TryGetAlternateLookup<ReadOnlySpan<char>>(out var exactSpanLookup)
+                && exactSpanLookup.TryGetValue(dotBuffer, out manifestName!))
+            {
+                return true;
+            }
+
+            if (fallbackLookup is not null)
+            {
+                if (fallbackLookup.TryGetAlternateLookup<ReadOnlySpan<char>>(out var fallbackSpanLookup))
+                {
+                    if (fallbackSpanLookup.TryGetValue(dotBuffer, out manifestName!))
+                        return true;
+
+                    manifestName = string.Empty;
+                    return false;
+                }
+            }
+            else
+            {
+                manifestName = string.Empty;
+                return false;
+            }
+        }
+
+        var dotKey = normalized.Replace('/', '.');
+
+        if (exactLookup.TryGetValue(dotKey, out manifestName!))
             return true;
 
         if (fallbackLookup is not null && fallbackLookup.TryGetValue(dotKey, out manifestName!))
