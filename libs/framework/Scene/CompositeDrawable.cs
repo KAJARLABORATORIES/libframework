@@ -1115,7 +1115,7 @@ public class CompositeDrawable : Drawable
                 if (phase != AsyncLoadPhase.Loading)
                     return;
 
-                isCancelled = externalCancelRequested
+                isCancelled = Volatile.Read(ref externalCancelRequested)
                               || linkedCts.IsCancellationRequested
                               || Volatile.Read(ref owner.isDisposingOrDisposed)
                               || owner.IsDisposed
@@ -1158,7 +1158,7 @@ public class CompositeDrawable : Drawable
                 if (phase != AsyncLoadPhase.Loading)
                     return;
 
-                if (externalCancelRequested
+                if (Volatile.Read(ref externalCancelRequested)
                     || linkedCts.IsCancellationRequested
                     || Volatile.Read(ref owner.isDisposingOrDisposed)
                     || owner.IsDisposed
@@ -1198,7 +1198,7 @@ public class CompositeDrawable : Drawable
 
                 scheduledDelegate = null;
 
-                if (externalCancelRequested
+                if (Volatile.Read(ref externalCancelRequested)
                     || linkedCts.IsCancellationRequested
                     || Volatile.Read(ref owner.isDisposingOrDisposed)
                     || owner.IsDisposed
@@ -1259,8 +1259,8 @@ public class CompositeDrawable : Drawable
 
         private void onExternalCancelled()
         {
-            externalCancelRequested = true;
-            linkedCts.Cancel();
+            Volatile.Write(ref externalCancelRequested, true);
+            tryCancelLinkedCts();
 
             ScheduledDelegate? pendingDelegate;
 
@@ -1283,7 +1283,7 @@ public class CompositeDrawable : Drawable
 
         private void cancelImmediate(bool disposeAllComponents)
         {
-            linkedCts.Cancel();
+            tryCancelLinkedCts();
 
             ScheduledDelegate? pendingDelegate;
 
@@ -1353,7 +1353,36 @@ public class CompositeDrawable : Drawable
         }
 
         private CancellationToken selectCancelToken()
-            => externalCancelRequested && externalToken.CanBeCanceled ? externalToken : CancellationToken.None;
+            => Volatile.Read(ref externalCancelRequested) && externalToken.CanBeCanceled ? externalToken : CancellationToken.None;
+
+        private bool tryAcquireLinkedCts()
+        {
+            while (true)
+            {
+                var count = Volatile.Read(ref ctsRefCount);
+
+                if (count <= 0)
+                    return false;
+
+                if (Interlocked.CompareExchange(ref ctsRefCount, count + 1, count) == count)
+                    return true;
+            }
+        }
+
+        private void tryCancelLinkedCts()
+        {
+            if (!tryAcquireLinkedCts())
+                return;
+
+            try
+            {
+                linkedCts.Cancel();
+            }
+            finally
+            {
+                releaseLinkedCts();
+            }
+        }
 
         private void releaseLinkedCts()
         {
