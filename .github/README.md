@@ -48,7 +48,7 @@ The full verification suite (formatting, Release build, xUnit v3 tests, NativeAO
 
 ## Contributing
 
-Contributions can be made via pull requests targeting `develop`.
+Contributions can be made via pull requests targeting `develop`. Please read the [Contributing Guide](../CONTRIBUTING.md) for the issue/PR workflow, code style, NativeAOT/SDL3 rules, and testing guidelines.
 
 If you're unsure of what you can help with, check out the [list of open issues](https://github.com/KAJARLABORATORIES/libframework/issues). Please open an issue before starting work on new features or architectural changes, and make sure `./scripts/check.ps1` (or `./scripts/check.sh`) passes before submitting.
 
