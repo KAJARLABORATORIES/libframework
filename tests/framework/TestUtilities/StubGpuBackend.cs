@@ -62,6 +62,9 @@ internal abstract class StubGpuBackend : IGpuBackend
     public virtual GpuTextureFormat ResolveOffscreenColorFormat(nint device, GpuTextureFormat swapchainFormat)
         => swapchainFormat;
 
+    public virtual GpuPixelFormatKind GetPixelFormatKind(GpuTextureFormat format)
+        => GpuPixelFormatKind.Rgba8;
+
     public virtual bool GetWindowPixelSize(nint windowHandle, out int width, out int height)
     {
         width = PixelWidth;
@@ -101,6 +104,15 @@ internal abstract class StubGpuBackend : IGpuBackend
     {
     }
 
+    public virtual void CopyFromMappedBuffer(
+        nint mappedSource,
+        int byteOffset,
+        byte[] destination,
+        int destinationOffset,
+        int byteCount)
+    {
+    }
+
     public virtual void UnmapTransferBuffer(nint device, nint transferBuffer)
     {
     }
@@ -112,6 +124,13 @@ internal abstract class StubGpuBackend : IGpuBackend
         in GpuTextureUploadSource source,
         in GpuTextureRegion destination,
         bool cycle)
+    {
+    }
+
+    public virtual void DownloadFromTexture(
+        nint copyPass,
+        in GpuTextureRegion source,
+        in GpuTextureUploadSource destination)
     {
     }
 

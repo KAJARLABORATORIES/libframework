@@ -274,6 +274,11 @@ internal sealed class NullRenderer : IHostRenderer
     {
     }
 
+    public Task<CapturedFrame?> CaptureFrameAsync(CancellationToken cancellationToken = default)
+        => cancellationToken.IsCancellationRequested
+            ? Task.FromCanceled<CapturedFrame?>(cancellationToken)
+            : Task.FromResult<CapturedFrame?>(null);
+
     public void Shutdown()
     {
     }

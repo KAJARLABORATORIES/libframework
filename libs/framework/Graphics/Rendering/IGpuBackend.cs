@@ -33,6 +33,8 @@ internal interface IGpuBackend
 
     GpuTextureFormat ResolveOffscreenColorFormat(nint device, GpuTextureFormat swapchainFormat);
 
+    GpuPixelFormatKind GetPixelFormatKind(GpuTextureFormat format);
+
     bool GetWindowPixelSize(nint windowHandle, out int width, out int height);
 
     bool IsWindowMinimized(nint windowHandle);
@@ -53,6 +55,8 @@ internal interface IGpuBackend
 
     void CopyToMappedBuffer(nint mappedDestination, int byteOffset, byte[] source, int sourceOffset, int byteCount);
 
+    void CopyFromMappedBuffer(nint mappedSource, int byteOffset, byte[] destination, int destinationOffset, int byteCount);
+
     void UnmapTransferBuffer(nint device, nint transferBuffer);
 
     nint BeginCopyPass(nint commandBuffer);
@@ -62,6 +66,11 @@ internal interface IGpuBackend
         in GpuTextureUploadSource source,
         in GpuTextureRegion destination,
         bool cycle);
+
+    void DownloadFromTexture(
+        nint copyPass,
+        in GpuTextureRegion source,
+        in GpuTextureUploadSource destination);
 
     void EndCopyPass(nint copyPass);
 

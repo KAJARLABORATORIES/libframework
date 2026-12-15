@@ -73,6 +73,14 @@ internal sealed class SdlGpuBackend : IGpuBackend
         return new((uint)SDL.GPUTextureFormat.R8G8B8A8Unorm);
     }
 
+    public GpuPixelFormatKind GetPixelFormatKind(GpuTextureFormat format)
+        => (SDL.GPUTextureFormat)format.RawValue switch
+        {
+            SDL.GPUTextureFormat.R8G8B8A8Unorm or SDL.GPUTextureFormat.R8G8B8A8UnormSRGB => GpuPixelFormatKind.Rgba8,
+            SDL.GPUTextureFormat.B8G8R8A8Unorm or SDL.GPUTextureFormat.B8G8R8A8UnormSRGB => GpuPixelFormatKind.Bgra8,
+            _ => GpuPixelFormatKind.Unsupported,
+        };
+
     public bool GetWindowPixelSize(nint windowHandle, out int width, out int height)
         => SDL.GetWindowSizeInPixels(windowHandle, out width, out height);
 
@@ -159,6 +167,14 @@ internal sealed class SdlGpuBackend : IGpuBackend
         int byteCount)
         => Marshal.Copy(source, sourceOffset, mappedDestination + byteOffset, byteCount);
 
+    public void CopyFromMappedBuffer(
+        nint mappedSource,
+        int byteOffset,
+        byte[] destination,
+        int destinationOffset,
+        int byteCount)
+        => Marshal.Copy(mappedSource + byteOffset, destination, destinationOffset, byteCount);
+
     public void UnmapTransferBuffer(nint device, nint transferBuffer)
     {
         if (device != nint.Zero && transferBuffer != nint.Zero)
@@ -195,6 +211,35 @@ internal sealed class SdlGpuBackend : IGpuBackend
         };
 
         SDL.UploadToGPUTexture(copyPass, in transferInfo, in region, cycle);
+    }
+
+    public void DownloadFromTexture(
+        nint copyPass,
+        in GpuTextureRegion source,
+        in GpuTextureUploadSource destination)
+    {
+        var region = new SDL.GPUTextureRegion
+        {
+            Texture = source.Texture,
+            MipLevel = 0,
+            Layer = 0,
+            X = source.X,
+            Y = source.Y,
+            Z = 0,
+            W = source.Width,
+            H = source.Height,
+            D = 1,
+        };
+
+        var transferInfo = new SDL.GPUTextureTransferInfo
+        {
+            TransferBuffer = destination.TransferBuffer,
+            Offset = destination.Offset,
+            PixelsPerRow = destination.PixelsPerRow,
+            RowsPerLayer = destination.RowsPerLayer,
+        };
+
+        SDL.DownloadFromGPUTexture(copyPass, in region, in transferInfo);
     }
 
     public void EndCopyPass(nint copyPass)
