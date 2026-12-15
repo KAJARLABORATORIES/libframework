@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 using kajarlabs.Framework.Audio;
 using kajarlabs.Framework.Graphics;
 using kajarlabs.Framework.Graphics.Rendering;
+using kajarlabs.Framework.Input;
 using kajarlabs.Framework.IO;
 using kajarlabs.Framework.Logging;
 using kajarlabs.Framework.Threading;
@@ -85,13 +86,20 @@ public partial class GameHost : IDisposable
 
         loggerFactory = new FrameworkLoggerFactory();
 
-        var sinks = new List<ILogSink>(2);
+        var extraSinkCount = Options.AdditionalLogSinks?.Count ?? 0;
+        var sinks = new List<ILogSink>(2 + extraSinkCount);
 
         if (Options.EnableConsoleLogging)
             sinks.Add(new ConsoleLogSink());
 
         if (Options.EnableFileLogging)
             sinks.Add(new FileLogSink(Storage, Options.MaxRetainedLogFiles));
+
+        if (Options.AdditionalLogSinks is { Count: > 0 } additionalSinks)
+        {
+            for (var i = 0; i < additionalSinks.Count; i++)
+                sinks.Add(additionalSinks[i]);
+        }
 
         if (sinks.Count > 0)
         {
@@ -163,6 +171,11 @@ public partial class GameHost : IDisposable
     /// Gets the thread runner coordinating the <c>Input</c>, <c>Audio</c>, <c>Update</c>, and <c>Draw</c> threads.
     /// </summary>
     public GameThreadRunner Threads { get; }
+
+    /// <summary>
+    /// Gets the currently running <see cref="Game"/> instance, or <see langword="null"/> when no game is running.
+    /// </summary>
+    public Game? ActiveGame => Volatile.Read(ref activeGame);
 
     internal bool IsInUpdateInitialize => Volatile.Read(ref inUpdateInitialize) != 0;
 
@@ -238,6 +251,88 @@ public partial class GameHost : IDisposable
 
         Threads.Stop();
     }
+
+    /// <summary>
+    /// Captures the next completed frame from the active renderer as tightly packed RGBA8 pixels.
+    /// Returns <see langword="null"/> when the host is not running or the active renderer does not support frame readback.
+    /// </summary>
+    public Task<CapturedFrame?> CaptureFrameAsync(CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled<CapturedFrame?>(cancellationToken);
+
+        if (!IsRunning || IsExitRequested)
+            return Task.FromResult<CapturedFrame?>(null);
+
+        return Volatile.Read(ref activeRenderer).CaptureFrameAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Enqueues a synthetic pointer motion event in <see cref="IRenderer.Viewport"/> coordinates.
+    /// </summary>
+    public void InjectMouseMove(Vector2 position, Vector2? delta = null)
+        => EnqueueInputEvent(PlatformInputEvent.MouseMotion(position, delta ?? Vector2.Zero));
+
+    /// <summary>
+    /// Enqueues a synthetic mouse button press event in <see cref="IRenderer.Viewport"/> coordinates.
+    /// </summary>
+    public void InjectMouseDown(MouseButton button, Vector2? position = null)
+        => EnqueueInputEvent(PlatformInputEvent.MouseButtonEvent(button, isDown: true, position));
+
+    /// <summary>
+    /// Enqueues a synthetic mouse button release event in <see cref="IRenderer.Viewport"/> coordinates.
+    /// </summary>
+    public void InjectMouseUp(MouseButton button, Vector2? position = null)
+        => EnqueueInputEvent(PlatformInputEvent.MouseButtonEvent(button, isDown: false, position));
+
+    /// <summary>
+    /// Enqueues a synthetic mouse wheel scroll event.
+    /// </summary>
+    public void InjectMouseScroll(Vector2 scrollDelta, Vector2? position = null, bool isPrecise = false)
+        => EnqueueInputEvent(PlatformInputEvent.MouseWheel(scrollDelta, position, isPrecise));
+
+    /// <summary>
+    /// Enqueues a synthetic keyboard key press event.
+    /// </summary>
+    public void InjectKeyDown(Key key, KeyModifiers modifiers = KeyModifiers.None, bool repeat = false)
+        => EnqueueInputEvent(PlatformInputEvent.KeyEvent(key, isDown: true, modifiers, repeat));
+
+    /// <summary>
+    /// Enqueues a synthetic keyboard key release event.
+    /// </summary>
+    public void InjectKeyUp(Key key, KeyModifiers modifiers = KeyModifiers.None)
+        => EnqueueInputEvent(PlatformInputEvent.KeyEvent(key, isDown: false, modifiers));
+
+    /// <summary>
+    /// Enqueues a synthetic UTF-8 text input event.
+    /// </summary>
+    public void InjectTextInput(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (text.Length == 0)
+            return;
+
+        EnqueueInputEvent(PlatformInputEvent.TextInput(text));
+    }
+
+    /// <summary>
+    /// Enqueues a synthetic IME text composition event (pass an empty <paramref name="text"/> to cancel composition).
+    /// </summary>
+    public void InjectTextEditing(string text, int start = 0, int length = 0)
+        => EnqueueInputEvent(PlatformInputEvent.TextEditing(text, start, length));
+
+    /// <summary>
+    /// Enqueues a synthetic window focus gained or lost event.
+    /// </summary>
+    public void InjectWindowFocus(bool hasFocus)
+        => EnqueueInputEvent(PlatformInputEvent.WindowFocus(hasFocus));
+
+    /// <summary>
+    /// Enqueues a synthetic window mouse-leave event.
+    /// </summary>
+    public void InjectWindowMouseLeave()
+        => EnqueueInputEvent(PlatformInputEvent.WindowMouseLeave());
 
     /// <inheritdoc />
     public void Dispose()
@@ -359,7 +454,7 @@ public partial class GameHost : IDisposable
                 throw new InvalidOperationException("The game host is already running.");
 
             game?.Attach(this);
-            activeGame = game;
+            Volatile.Write(ref activeGame, game);
             Volatile.Write(ref exitRequested, 0);
             Volatile.Write(ref exitingNotified, 0);
             Volatile.Write(ref unhandledThreadException, null);
@@ -452,7 +547,7 @@ public partial class GameHost : IDisposable
 
             lock (lifecycleLock)
             {
-                activeGame = null;
+                Volatile.Write(ref activeGame, null);
                 Volatile.Write(ref runThreadId, -1);
                 Volatile.Write(ref isRunning, false);
                 runStoppedSignal.Set();

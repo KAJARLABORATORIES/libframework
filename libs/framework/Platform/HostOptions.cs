@@ -1,3 +1,4 @@
+using kajarlabs.Framework.Logging;
 using Microsoft.Extensions.Logging;
 
 namespace kajarlabs.Framework.Platform;
@@ -87,6 +88,12 @@ public sealed class HostOptions
     /// </summary>
     public bool EnableFileLogging { get; init; } = true;
 
+    /// <summary>
+    /// Gets optional additional <see cref="ILogSink"/> instances attached to the host's logging pipeline
+    /// alongside any enabled console and file sinks.
+    /// </summary>
+    public IReadOnlyList<ILogSink>? AdditionalLogSinks { get; init; }
+
     internal void Validate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(Organization);
@@ -94,6 +101,12 @@ public sealed class HostOptions
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(WindowWidth, 0);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(WindowHeight, 0);
         ArgumentOutOfRangeException.ThrowIfLessThan(MaxRetainedLogFiles, 1);
+
+        if (AdditionalLogSinks is { Count: > 0 } sinks)
+        {
+            for (var i = 0; i < sinks.Count; i++)
+                ArgumentNullException.ThrowIfNull(sinks[i], nameof(AdditionalLogSinks));
+        }
     }
 
     internal string ResolveWindowTitle()
