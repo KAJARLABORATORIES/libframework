@@ -10,12 +10,15 @@ internal sealed class SdlGpuRenderer : IHostRenderer
     private readonly IGpuBackend backend;
     private readonly int maxQuadsPerBatch;
     private readonly Lock viewportLock = new();
+    private readonly Lock captureLock = new();
+    private readonly List<PendingCapture> pendingCaptures = [];
     private GpuPipelineCache? pipelineCache;
     private GpuSamplerCache? samplerCache;
     private GpuTextureManager? textureManager;
     private GpuQuadBatcher? quadBatcher;
     private GpuOffscreenFrame activeFrame;
     private bool hasActiveFrame;
+    private int pendingCaptureCount;
     private int lastFrameDrawCallCount;
     private int lastFrameQuadCount;
     private int disposed;
@@ -226,11 +229,117 @@ internal sealed class SdlGpuRenderer : IHostRenderer
         }
 
         var textures = Volatile.Read(ref textureManager);
-        var acquireFence = textures is { HasUnfencedDisposals: true };
+        var texturesNeedFence = textures is { HasUnfencedDisposals: true };
+        List<PendingCapture>? capturesToFulfill = null;
+
+        if (Volatile.Read(ref pendingCaptureCount) > 0)
+            capturesToFulfill = drainPendingCaptures();
+
+        var captureTransferBuffer = nint.Zero;
+        var capturePixelKind = GpuPixelFormatKind.Unsupported;
+        var captureWidth = activeFrame.Width;
+        var captureHeight = activeFrame.Height;
+        var captureByteCount = 0;
+        var captureDevice = nint.Zero;
+
+        if (capturesToFulfill is not null)
+        {
+            capturePixelKind = backend.GetPixelFormatKind(Context.OffscreenColorFormat);
+            captureDevice = Context.DeviceHandle;
+
+            if (capturePixelKind != GpuPixelFormatKind.Unsupported
+                && captureDevice != nint.Zero
+                && captureWidth > 0
+                && captureHeight > 0)
+            {
+                captureByteCount = checked(captureWidth * captureHeight * 4);
+                captureTransferBuffer = backend.CreateTransferBuffer(
+                    captureDevice,
+                    GpuTransferBufferUsage.Download,
+                    (uint)captureByteCount);
+
+                if (captureTransferBuffer != nint.Zero)
+                {
+                    var copyPass = backend.BeginCopyPass(activeFrame.CommandBuffer);
+
+                    if (copyPass != nint.Zero)
+                    {
+                        var source = new GpuTextureRegion(
+                            activeFrame.ColorTargetTexture,
+                            0,
+                            0,
+                            (uint)captureWidth,
+                            (uint)captureHeight);
+
+                        var destination = new GpuTextureUploadSource(
+                            captureTransferBuffer,
+                            0,
+                            (uint)captureWidth,
+                            (uint)captureHeight);
+
+                        backend.DownloadFromTexture(copyPass, in source, in destination);
+                        backend.EndCopyPass(copyPass);
+                    }
+                    else
+                    {
+                        backend.ReleaseTransferBuffer(captureDevice, captureTransferBuffer);
+                        captureTransferBuffer = nint.Zero;
+                    }
+                }
+            }
+        }
+
+        var acquireFence = texturesNeedFence || captureTransferBuffer != nint.Zero;
         Context.EndOffscreenFrame(in activeFrame, acquireFence, out var submittedFence);
 
-        if (acquireFence && submittedFence != nint.Zero)
+        if (texturesNeedFence && submittedFence != nint.Zero)
             textures?.AttachDisposalsToFence(submittedFence);
+
+        if (capturesToFulfill is not null)
+        {
+            CapturedFrame? capturedFrame = null;
+
+            try
+            {
+                if (captureTransferBuffer != nint.Zero && submittedFence != nint.Zero)
+                {
+                    Span<nint> fences = [submittedFence];
+
+                    if (backend.WaitForFences(captureDevice, fences))
+                    {
+                        var mapped = backend.MapTransferBuffer(captureDevice, captureTransferBuffer, cycle: false);
+
+                        if (mapped != nint.Zero)
+                        {
+                            try
+                            {
+                                var pixels = new byte[captureByteCount];
+                                backend.CopyFromMappedBuffer(mapped, 0, pixels, 0, captureByteCount);
+
+                                if (capturePixelKind == GpuPixelFormatKind.Bgra8)
+                                    swizzleBgraToRgba(pixels);
+
+                                capturedFrame = new CapturedFrame(captureWidth, captureHeight, pixels);
+                            }
+                            finally
+                            {
+                                backend.UnmapTransferBuffer(captureDevice, captureTransferBuffer);
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                if (captureTransferBuffer != nint.Zero)
+                    backend.ReleaseTransferBuffer(captureDevice, captureTransferBuffer);
+
+                if (!texturesNeedFence && submittedFence != nint.Zero)
+                    backend.ReleaseFence(captureDevice, submittedFence);
+            }
+
+            completeCaptures(capturesToFulfill, capturedFrame);
+        }
 
         Volatile.Write(ref lastFrameDrawCallCount, batcher?.LastFrameDrawCallCount ?? 0);
         Volatile.Write(ref lastFrameQuadCount, batcher?.LastFrameQuadCount ?? 0);
@@ -255,6 +364,29 @@ internal sealed class SdlGpuRenderer : IHostRenderer
             Viewport = new Viewport(width, height);
     }
 
+    public Task<CapturedFrame?> CaptureFrameAsync(CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled<CapturedFrame?>(cancellationToken);
+
+        PendingCapture pending;
+
+        lock (captureLock)
+        {
+            if (Volatile.Read(ref disposed) != 0 || Context.LifecycleState != GpuDeviceLifecycleState.Initialized)
+                return Task.FromResult<CapturedFrame?>(null);
+
+            pending = new PendingCapture(this);
+            pendingCaptures.Add(pending);
+            Volatile.Write(ref pendingCaptureCount, pendingCaptures.Count);
+        }
+
+        if (cancellationToken.CanBeCanceled)
+            pending.RegisterCancellation(cancellationToken);
+
+        return pending.Completion.Task;
+    }
+
     internal nint GetOrCreatePipeline(GpuGraphicsPipelineKey key)
     {
         var cache = Volatile.Read(ref pipelineCache)
@@ -273,6 +405,7 @@ internal sealed class SdlGpuRenderer : IHostRenderer
 
     public void Shutdown()
     {
+        failAllPendingCaptures();
         Context.WaitForIdle();
         disposeRenderingCaches();
         Context.Shutdown();
@@ -283,6 +416,7 @@ internal sealed class SdlGpuRenderer : IHostRenderer
         if (Interlocked.Exchange(ref disposed, 1) != 0)
             return;
 
+        failAllPendingCaptures();
         Context.WaitForIdle();
         disposeRenderingCaches();
         Context.Dispose();
@@ -294,5 +428,94 @@ internal sealed class SdlGpuRenderer : IHostRenderer
         Interlocked.Exchange(ref textureManager, null)?.Dispose();
         Interlocked.Exchange(ref samplerCache, null)?.Dispose();
         Interlocked.Exchange(ref pipelineCache, null)?.Dispose();
+    }
+
+    private List<PendingCapture>? drainPendingCaptures()
+    {
+        List<PendingCapture> drained;
+
+        lock (captureLock)
+        {
+            if (pendingCaptures.Count == 0)
+            {
+                Volatile.Write(ref pendingCaptureCount, 0);
+                return null;
+            }
+
+            drained = new List<PendingCapture>(pendingCaptures.Count);
+
+            for (var i = 0; i < pendingCaptures.Count; i++)
+            {
+                var entry = pendingCaptures[i];
+
+                if (!entry.Completion.Task.IsCompleted)
+                    drained.Add(entry);
+            }
+
+            pendingCaptures.Clear();
+            Volatile.Write(ref pendingCaptureCount, 0);
+        }
+
+        return drained.Count > 0 ? drained : null;
+    }
+
+    private void removePendingCapture(PendingCapture pending)
+    {
+        lock (captureLock)
+        {
+            if (pendingCaptures.Remove(pending))
+                Volatile.Write(ref pendingCaptureCount, pendingCaptures.Count);
+        }
+    }
+
+    private void failAllPendingCaptures()
+    {
+        var drained = drainPendingCaptures();
+
+        if (drained is not null)
+            completeCaptures(drained, null);
+    }
+
+    private static void completeCaptures(List<PendingCapture> captures, CapturedFrame? frame)
+    {
+        for (var i = 0; i < captures.Count; i++)
+            captures[i].Complete(frame);
+    }
+
+    private static void swizzleBgraToRgba(byte[] pixels)
+    {
+        for (var i = 0; i < pixels.Length; i += 4)
+            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+    }
+
+    private sealed class PendingCapture(SdlGpuRenderer owner)
+    {
+        private CancellationTokenRegistration cancellationRegistration;
+
+        public TaskCompletionSource<CapturedFrame?> Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void RegisterCancellation(CancellationToken cancellationToken)
+        {
+            cancellationRegistration = cancellationToken.Register(
+                static (state, ct) =>
+                {
+                    var capture = (PendingCapture)state!;
+                    capture.cancel(ct);
+                },
+                this);
+        }
+
+        public void Complete(CapturedFrame? frame)
+        {
+            cancellationRegistration.Dispose();
+            Completion.TrySetResult(frame);
+        }
+
+        private void cancel(CancellationToken cancellationToken)
+        {
+            owner.removePendingCapture(this);
+            Completion.TrySetCanceled(cancellationToken);
+        }
     }
 }
