@@ -159,6 +159,25 @@ public sealed class FrameCaptureTests
         Assert.Null(frame);
     }
 
+    [Fact]
+    public async Task SdlGpuRenderer_CaptureFrameAsync_WhenWindowMinimized_ReturnsNullImmediately()
+    {
+        var backend = new CapturingStubGpuBackend(2, 2, GpuPixelFormatKind.Rgba8, new byte[16]);
+        using var renderer = new SdlGpuRenderer(backend, NullLogger.Instance, 2, 2);
+        renderer.Initialize((nint)0x42);
+
+        backend.Minimized = true;
+        renderer.RefreshSurface();
+
+        var captureTask = renderer.CaptureFrameAsync(TestContext.Current.CancellationToken);
+        renderer.BeginFrame();
+        renderer.EndFrame();
+
+        var frame = await captureTask;
+        Assert.Null(frame);
+        Assert.Equal(0, backend.DownloadTransferBufferCreates);
+    }
+
     private sealed class CapturingStubGpuBackend : StubGpuBackend
     {
         private readonly GpuPixelFormatKind pixelKind;
@@ -182,6 +201,10 @@ public sealed class FrameCaptureTests
         public int WaitForFencesCalls { get; private set; }
 
         public int ReleaseFenceCalls { get; private set; }
+
+        public bool Minimized { get; set; }
+
+        public override bool IsWindowMinimized(nint windowHandle) => Minimized;
 
         public override GpuPixelFormatKind GetPixelFormatKind(GpuTextureFormat format) => pixelKind;
 

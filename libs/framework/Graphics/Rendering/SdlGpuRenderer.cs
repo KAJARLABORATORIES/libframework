@@ -138,6 +138,10 @@ internal sealed class SdlGpuRenderer : IHostRenderer
 
             Volatile.Write(ref lastFrameDrawCallCount, 0);
             Volatile.Write(ref lastFrameQuadCount, 0);
+
+            if (Volatile.Read(ref pendingCaptureCount) > 0)
+                failAllPendingCaptures();
+
             return;
         }
 

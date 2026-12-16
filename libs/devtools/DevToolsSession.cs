@@ -207,13 +207,28 @@ public sealed class DevToolsSession : IDisposable
 
     /// <summary>
     /// Captures the next rendered frame from <see cref="GameHost"/> and encodes it as a PNG byte array.
-    /// Returns <see langword="null"/> when the host is not running or the active renderer does not support readback.
+    /// Returns <see langword="null"/> when the host is not running, the window is minimized/inactive,
+    /// the active renderer does not support readback, or the capture times out after <see cref="DefaultTimeout"/>.
     /// </summary>
     public async Task<byte[]?> CaptureScreenshotPngAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var frame = await Host.CaptureFrameAsync(cancellationToken).ConfigureAwait(false);
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(DefaultTimeout);
+
+        Graphics.CapturedFrame? frame;
+
+        try
+        {
+            frame = await Host.CaptureFrameAsync(timeoutCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
         if (frame is null)
             return null;
 
