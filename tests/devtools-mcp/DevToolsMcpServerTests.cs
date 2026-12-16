@@ -15,6 +15,20 @@ namespace kajarlabs.Framework.DevTools.Mcp.Tests;
 public sealed class DevToolsMcpServerTests
 {
     [Fact]
+    public async Task StartFollowedImmediatelyByStopAsync_DoesNotThrow()
+    {
+        using var host = new HeadlessGameHost();
+        using var session = new DevToolsSession(host);
+
+        for (var i = 0; i < 10; i++)
+        {
+            await using var server = new DevToolsMcpServer(session, new DevToolsMcpServerOptions { Port = 0 });
+            server.Start();
+            await server.StopAsync();
+        }
+    }
+
+    [Fact]
     public async Task OfficialMcpClient_InteractsWithLiveHeadlessHostOverStreamableHttp()
     {
         var ct = TestContext.Current.CancellationToken;

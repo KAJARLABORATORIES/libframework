@@ -90,10 +90,11 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
             createdListener.Start();
 
             var cts = new CancellationTokenSource();
+            var token = cts.Token;
             Volatile.Write(ref resolvedPort, port);
             Volatile.Write(ref listener, createdListener);
             serverCts = cts;
-            acceptLoopTask = Task.Run(() => runAcceptLoopAsync(createdListener, cts.Token));
+            acceptLoopTask = Task.Run(() => runAcceptLoopAsync(createdListener, token));
 
             if (logger is not null)
                 logServerStarted(logger, port, normalizedEndpointPath);
@@ -119,10 +120,7 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
         }
 
         if (cts is not null)
-        {
             await cts.CancelAsync().ConfigureAwait(false);
-            cts.Dispose();
-        }
 
         if (activeListener is not null)
         {
@@ -147,6 +145,8 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
             {
             }
         }
+
+        cts?.Dispose();
 
         foreach (var kvp in sessions)
         {
@@ -180,7 +180,7 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
             {
                 context = await activeListener.GetContextAsync().ConfigureAwait(false);
             }
-            catch (HttpListenerException) when (cancellationToken.IsCancellationRequested || !activeListener.IsListening)
+            catch (Exception) when (cancellationToken.IsCancellationRequested || !activeListener.IsListening)
             {
                 break;
             }
