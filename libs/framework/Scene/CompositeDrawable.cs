@@ -83,6 +83,27 @@ public class CompositeDrawable : Drawable
     }
 
     /// <summary>
+    /// Copies the current internal children of this composite into <paramref name="destination"/> in depth order.
+    /// </summary>
+    /// <param name="destination">The list to populate with the current internal children.</param>
+    public void CopyInternalChildren(List<Drawable> destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        lock (childrenLock)
+        {
+            if (childrenSortDirty)
+            {
+                internalChildren.Sort(depth_comparer);
+                childrenSortDirty = false;
+            }
+
+            for (var i = 0; i < internalChildren.Count; i++)
+                destination.Add(internalChildren[i]);
+        }
+    }
+
+    /// <summary>
     /// Gets the size available to children inside this composite after subtracting <see cref="Padding"/>.
     /// </summary>
     protected internal override Vector2 ChildSize => Vector2.Max(Vector2.Zero, DrawSize - Padding.Total);

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>UI-agnostic runtime introspection, telemetry snapshots, log ring buffer, and NativeAOT PNG screenshot encoding for kajarlabs.Framework.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="kajarlabs.Framework.DevTools.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\framework\kajarlabs.Framework.csproj" />
+  </ItemGroup>
+</Project>
