@@ -1,4 +1,6 @@
+using System.Net;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using kajarlabs.Framework.DevTools;
 using kajarlabs.Framework.DevTools.Mcp;
@@ -26,6 +28,44 @@ public sealed class DevToolsMcpServerTests
             server.Start();
             await server.StopAsync();
         }
+    }
+
+    [Fact]
+    public async Task StaleSessionIdAfterServerRestart_AutoRehydratesAndServesToolsCall()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var host = new HeadlessGameHost();
+        using var session = new DevToolsSession(host);
+        await using var server = new DevToolsMcpServer(session, new DevToolsMcpServerOptions { Port = 0 });
+        server.Start();
+
+        using var http = new HttpClient();
+        const string stale_session_id = "stale-session-from-previous-game-run";
+
+        using var listRequest = new HttpRequestMessage(HttpMethod.Post, server.EndpointUri);
+        listRequest.Headers.Add("Mcp-Session-Id", stale_session_id);
+        listRequest.Content = new StringContent(
+            """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""",
+            Encoding.UTF8,
+            "application/json");
+
+        using var listResponse = await http.SendAsync(listRequest, ct);
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        Assert.Equal(stale_session_id, listResponse.Headers.GetValues("Mcp-Session-Id").Single());
+        var listBody = await listResponse.Content.ReadAsStringAsync(ct);
+        Assert.Contains("capture_screenshot", listBody, StringComparison.Ordinal);
+
+        using var callRequest = new HttpRequestMessage(HttpMethod.Post, server.EndpointUri);
+        callRequest.Headers.Add("Mcp-Session-Id", stale_session_id);
+        callRequest.Content = new StringContent(
+            """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_frame_stats","arguments":{}}}""",
+            Encoding.UTF8,
+            "application/json");
+
+        using var callResponse = await http.SendAsync(callRequest, ct);
+        Assert.Equal(HttpStatusCode.OK, callResponse.StatusCode);
+        var callBody = await callResponse.Content.ReadAsStringAsync(ct);
+        Assert.Contains("updateThread", callBody, StringComparison.Ordinal);
     }
 
     [Fact]

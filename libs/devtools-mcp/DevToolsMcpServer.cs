@@ -293,26 +293,29 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
         }
 
         var sessionId = request.Headers[session_id_header];
-        ActiveSession? activeSession;
+        ActiveSession activeSession;
 
         if (string.IsNullOrWhiteSpace(sessionId))
         {
             if (message is JsonRpcRequest { Method: "initialize" })
             {
-                activeSession = createSession();
+                activeSession = createSession(Guid.NewGuid().ToString("N"));
             }
             else
             {
-                response.StatusCode = (int)HttpStatusCode.BadRequest;
-                response.Close();
-                return;
+                activeSession = await createRehydratedSessionAsync(Guid.NewGuid().ToString("N"), cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
-        else if (!sessions.TryGetValue(sessionId, out activeSession))
+        else if (!sessions.TryGetValue(sessionId, out var existingSession))
         {
-            response.StatusCode = (int)HttpStatusCode.NotFound;
-            response.Close();
-            return;
+            activeSession = message is JsonRpcRequest { Method: "initialize" }
+                ? createSession(sessionId)
+                : await createRehydratedSessionAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            activeSession = existingSession;
         }
 
         response.Headers[session_id_header] = activeSession.SessionId;
@@ -338,9 +341,8 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
         response.Close();
     }
 
-    private ActiveSession createSession()
+    private ActiveSession createSession(string sessionId)
     {
-        var sessionId = Guid.NewGuid().ToString("N");
         var transport = new StreamableHttpSessionTransport(sessionId);
         var mcpOptions = new McpServerOptions
         {
@@ -358,9 +360,35 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
 
         var server = McpServer.Create(transport, mcpOptions, loggerFactory);
         var cts = new CancellationTokenSource();
-        var runTask = Task.Run(() => server.RunAsync(cts.Token), CancellationToken.None);
+        var token = cts.Token;
+        var runTask = Task.Run(() => server.RunAsync(token), CancellationToken.None);
         var active = new ActiveSession(sessionId, transport, server, cts, runTask);
         sessions[sessionId] = active;
+        return active;
+    }
+
+    private async Task<ActiveSession> createRehydratedSessionAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        var active = createSession(sessionId);
+
+        var initParams = JsonElement.Parse(
+            """{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"rehydrated-client","version":"1.0.0"}}""");
+
+        var initRequest = new JsonRpcRequest
+        {
+            Id = new RequestId("__rehydrate_init__"),
+            Method = "initialize",
+            Params = JsonSerializer.SerializeToNode(initParams, McpJsonUtilities.DefaultOptions.GetTypeInfo<JsonElement>()),
+        };
+
+        _ = await active.Transport.SendRequestAsync(initRequest, cancellationToken).ConfigureAwait(false);
+
+        var initializedNotification = new JsonRpcNotification
+        {
+            Method = "notifications/initialized",
+        };
+
+        await active.Transport.PostNotificationAsync(initializedNotification, cancellationToken).ConfigureAwait(false);
         return active;
     }
 
