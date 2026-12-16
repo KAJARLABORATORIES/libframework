@@ -13,6 +13,7 @@ TextRenderingChecks.Run();
 AudioChecks.Run();
 UiChecks.Run();
 TestingFrameworkChecks.Run();
+DevToolsChecks.Run();
 
 Console.WriteLine("kajarlabs.Framework GameHost verified under NativeAOT.");
 return 0;
