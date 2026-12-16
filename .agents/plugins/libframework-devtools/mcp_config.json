@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "libframework-devtools": {
+      "serverUrl": "http://127.0.0.1:45678/mcp"
+    }
+  }
+}
