@@ -72,6 +72,21 @@ public sealed class AudioMixer : IDisposable
         return created;
     }
 
+    /// <summary>
+    /// Copies all active mixer buses (built-in and custom) into <paramref name="destination"/>, ordered parents before children.
+    /// </summary>
+    /// <param name="destination">The list to populate with active <see cref="AudioBus"/> instances.</param>
+    public void CopyBuses(List<AudioBus> destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        lock (mixerLock)
+        {
+            for (var i = 0; i < buses.Count; i++)
+                destination.Add(buses[i]);
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
