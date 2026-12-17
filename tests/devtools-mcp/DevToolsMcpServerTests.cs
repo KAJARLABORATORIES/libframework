@@ -214,6 +214,25 @@ public sealed class DevToolsMcpServerTests
                 Assert.True(decoded.Length > 24);
                 Assert.Equal(0x89, decoded.Span[0]);
                 Assert.Equal(0x50, decoded.Span[1]);
+
+                // 9. Verify live ActivityFeed tracked sessions, client name, tool calls, and errors
+                var activity = server.ActivityFeed.GetSnapshot();
+                Assert.True(activity.IsRunning);
+                Assert.Equal(server.EndpointUri.ToString(), activity.EndpointUri);
+                Assert.True(activity.ActiveSessionCount >= 1);
+                Assert.False(string.IsNullOrWhiteSpace(activity.LastClientName));
+                Assert.True(activity.TotalCalls >= 10);
+                Assert.Contains(activity.Calls, static c => c.ToolName == "get_scene_tree" && !c.IsError && c.DurationMs >= 0);
+                Assert.Contains(activity.Calls, static c => c.ToolName == "capture_screenshot" && c.IsError);
+                Assert.Contains(activity.Calls, static c => c.ToolName == "find_drawables" && c.ArgumentsSummary is not null);
+
+                var incremental = server.ActivityFeed.GetSnapshot(afterSequenceId: activity.LatestSequenceId - 2);
+                Assert.Equal(2, incremental.Calls.Count);
+
+                server.ActivityFeed.ClearHistory();
+                var cleared = server.ActivityFeed.GetSnapshot();
+                Assert.Empty(cleared.Calls);
+                Assert.Equal(activity.TotalCalls, cleared.TotalCalls);
             }
             finally
             {
