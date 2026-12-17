@@ -43,11 +43,12 @@ internal sealed class DevToolsDrawerControl : CompositeDrawable
 
         headerSummary = new SpriteText
         {
-            Text = "--fps · --ms · 0 DC · 0 Q",
+            Text = "--fps · --ms",
             Font = DevToolsTheme.FONT_SMALL,
             Color = DevToolsTheme.TEXT_MUTED,
             Anchor = Anchor.CentreLeft,
             Origin = Anchor.CentreLeft,
+            Position = new Vector2(146f, 0f),
         };
 
         positionButton = DevToolsTheme.CreateHeaderButton(
@@ -94,14 +95,12 @@ internal sealed class DevToolsDrawerControl : CompositeDrawable
                     Origin = Anchor.BottomLeft,
                     Color = DevToolsTheme.BORDER_SUBTLE,
                 },
-                new FillFlowContainer
+                new Container
                 {
-                    AutoSizeAxes = Axes.X,
-                    RelativeSizeAxes = Axes.Y,
-                    Height = 1f,
-                    Direction = FillDirection.Horizontal,
-                    Spacing = new Vector2(8f, 0f),
-                    Padding = new MarginPadding { Left = 12f },
+                    RelativeSizeAxes = Axes.Both,
+                    Size = Vector2.One,
+                    Padding = new MarginPadding { Left = 12f, Right = 274f },
+                    Masking = true,
                     Children =
                     [
                         new Box
@@ -118,6 +117,7 @@ internal sealed class DevToolsDrawerControl : CompositeDrawable
                             Color = DevToolsTheme.TEXT_PRIMARY,
                             Anchor = Anchor.CentreLeft,
                             Origin = Anchor.CentreLeft,
+                            Position = new Vector2(16f, 0f),
                         },
                         headerSummary,
                     ],
@@ -293,7 +293,7 @@ internal sealed class DevToolsDrawerControl : CompositeDrawable
 
         headerSummary.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"{fps:0}fps · {stats.DrawThread.LastWorkDurationMs:0.00}ms · {stats.LastFrameDrawCallCount} DC · {stats.LastFrameQuadCount} Q");
+            $"{fps:0}fps · {stats.DrawThread.LastWorkDurationMs:0.00}ms · {stats.LastFrameDrawCallCount} DC");
 
         tabItems[(int)DevToolsTab.Logs].SetBadge(errorCount > 0 ? errorCount.ToString(CultureInfo.InvariantCulture) : string.Empty, DevToolsTheme.STATUS_RED);
 

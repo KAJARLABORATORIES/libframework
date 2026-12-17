@@ -10,20 +10,17 @@ namespace kajarlabs.Framework.DevTools.UI.Controls;
 
 /// <summary>
 /// Compact Next.js DevIndicators / Nuxt DevTools style floating status pill.
-/// Supports 6 screen anchor positions, hover auto-fade, live FPS/frame-time readout,
-/// warning/error counters, and live MCP server status.
+/// Uses fixed-width telemetry slots so live FPS/ms updates never cause horizontal layout jitter.
 /// </summary>
 internal sealed class FloatingPillControl : CompositeDrawable
 {
     private readonly Box statusDot;
     private readonly SpriteText fpsText;
     private readonly SpriteText msText;
-    private readonly ClickableContainer mcpButton;
-    private readonly Box mcpDot;
-    private readonly SpriteText mcpText;
-    private readonly ClickableContainer warnButton;
+    private readonly ClickableContainer? mcpButton;
+    private readonly Box? mcpDot;
+    private readonly SpriteText? mcpText;
     private readonly SpriteText warnText;
-    private readonly ClickableContainer errorButton;
     private readonly SpriteText errorText;
 
     private bool autoFadeEnabled;
@@ -42,10 +39,10 @@ internal sealed class FloatingPillControl : CompositeDrawable
         this.autoFadeEnabled = autoFadeEnabled;
         this.idleOpacity = idleOpacity;
 
-        Size = new Vector2(showMcpBadge ? 344f : 276f, DevToolsTheme.PILL_HEIGHT);
+        Size = new Vector2(showMcpBadge ? 348f : 274f, DevToolsTheme.PILL_HEIGHT);
         Masking = true;
 
-        // Subtle outer border + dark pill background.
+        // Crisp 1px border + dark translucent pill surface.
         AddInternal(new Box
         {
             RelativeSizeAxes = Axes.Both,
@@ -69,6 +66,7 @@ internal sealed class FloatingPillControl : CompositeDrawable
         statusDot = new Box
         {
             Size = new Vector2(8f, 8f),
+            Position = new Vector2(0f, 0f),
             Anchor = Anchor.CentreLeft,
             Origin = Anchor.CentreLeft,
             Color = DevToolsTheme.STATUS_GREEN,
@@ -76,7 +74,7 @@ internal sealed class FloatingPillControl : CompositeDrawable
 
         fpsText = new SpriteText
         {
-            Text = "--fps",
+            Text = " --fps",
             Font = DevToolsTheme.FONT_SMALL,
             Color = DevToolsTheme.TEXT_PRIMARY,
             Anchor = Anchor.CentreLeft,
@@ -85,73 +83,40 @@ internal sealed class FloatingPillControl : CompositeDrawable
 
         msText = new SpriteText
         {
-            Text = "--ms",
+            Text = "0.00ms",
             Font = DevToolsTheme.FONT_SMALL,
             Color = DevToolsTheme.TEXT_MUTED,
             Anchor = Anchor.CentreLeft,
             Origin = Anchor.CentreLeft,
         };
 
+        // Fixed-width telemetry container prevents horizontal layout jitter when digits change.
         var mainTrigger = new ClickableContainer
         {
-            AutoSizeAxes = Axes.X,
-            RelativeSizeAxes = Axes.Y,
-            Height = 1f,
+            Size = new Vector2(118f, DevToolsTheme.PILL_HEIGHT - 2f),
+            Anchor = Anchor.CentreLeft,
+            Origin = Anchor.CentreLeft,
             Action = onOpenDrawer,
-            Child = new FillFlowContainer
-            {
-                AutoSizeAxes = Axes.X,
-                RelativeSizeAxes = Axes.Y,
-                Height = 1f,
-                Direction = FillDirection.Horizontal,
-                Spacing = new Vector2(6f, 0f),
-                Children = [statusDot, fpsText, msText],
-            },
-        };
-
-        mcpDot = new Box
-        {
-            Size = new Vector2(6f, 6f),
-            Anchor = Anchor.CentreLeft,
-            Origin = Anchor.CentreLeft,
-            Color = DevToolsTheme.TEXT_MUTED,
-        };
-
-        mcpText = new SpriteText
-        {
-            Text = "MCP",
-            Font = DevToolsTheme.FONT_SMALL,
-            Color = DevToolsTheme.TEXT_MUTED,
-            Anchor = Anchor.CentreLeft,
-            Origin = Anchor.CentreLeft,
-        };
-
-        mcpButton = new ClickableContainer
-        {
-            Size = new Vector2(62f, 22f),
-            Anchor = Anchor.CentreLeft,
-            Origin = Anchor.CentreLeft,
-            Padding = new MarginPadding { Left = 6f, Right = 6f },
-            Action = onOpenMcp,
-            Alpha = showMcpBadge ? 1f : 0f,
             Children =
             [
-                new Box
+                statusDot,
+                new Container
                 {
-                    RelativeSizeAxes = Axes.Both,
-                    Size = Vector2.One,
-                    Color = DevToolsTheme.STATUS_GREEN_TINT,
+                    Position = new Vector2(14f, 0f),
+                    Size = new Vector2(46f, 20f),
+                    Anchor = Anchor.CentreLeft,
+                    Origin = Anchor.CentreLeft,
+                    Masking = true,
+                    Child = fpsText,
                 },
-                new FillFlowContainer
+                new Container
                 {
-                    AutoSizeAxes = Axes.X,
-                    RelativeSizeAxes = Axes.Y,
-                    Height = 1f,
-                    Anchor = Anchor.Centre,
-                    Origin = Anchor.Centre,
-                    Direction = FillDirection.Horizontal,
-                    Spacing = new Vector2(4f, 0f),
-                    Children = [mcpDot, mcpText],
+                    Position = new Vector2(62f, 0f),
+                    Size = new Vector2(54f, 20f),
+                    Anchor = Anchor.CentreLeft,
+                    Origin = Anchor.CentreLeft,
+                    Masking = true,
+                    Child = msText,
                 },
             ],
         };
@@ -165,9 +130,9 @@ internal sealed class FloatingPillControl : CompositeDrawable
             Origin = Anchor.Centre,
         };
 
-        warnButton = new ClickableContainer
+        var warnButton = new ClickableContainer
         {
-            Size = new Vector2(42f, 22f),
+            Size = new Vector2(42f, 20f),
             Anchor = Anchor.CentreLeft,
             Origin = Anchor.CentreLeft,
             Action = onOpenLogsWarnings,
@@ -192,9 +157,9 @@ internal sealed class FloatingPillControl : CompositeDrawable
             Origin = Anchor.Centre,
         };
 
-        errorButton = new ClickableContainer
+        var errorButton = new ClickableContainer
         {
-            Size = new Vector2(42f, 22f),
+            Size = new Vector2(42f, 20f),
             Anchor = Anchor.CentreLeft,
             Origin = Anchor.CentreLeft,
             Action = onOpenLogsErrors,
@@ -210,34 +175,76 @@ internal sealed class FloatingPillControl : CompositeDrawable
             ],
         };
 
-        var expandBtn = DevToolsTheme.CreateHeaderButton("▲", 24f, onOpenDrawer);
+        var expandBtn = DevToolsTheme.CreateHeaderButton("^", 24f, onOpenDrawer);
+        expandBtn.Size = new Vector2(24f, 20f);
         expandBtn.Anchor = Anchor.CentreLeft;
         expandBtn.Origin = Anchor.CentreLeft;
 
-        var flow = new FillFlowContainer
+        var items = new List<Drawable>(7)
         {
-            AutoSizeAxes = Axes.X,
-            RelativeSizeAxes = Axes.Y,
-            Height = 1f,
-            Direction = FillDirection.Horizontal,
-            Spacing = new Vector2(8f, 0f),
-            Padding = new MarginPadding { Left = 10f, Right = 10f },
-            Children =
-            [
-                mainTrigger,
-                createDivider(),
-                mcpButton,
-                warnButton,
-                errorButton,
-                createDivider(),
-                expandBtn,
-            ],
+            mainTrigger,
+            createDivider(),
         };
 
-        if (!showMcpBadge)
-            flow.Remove(mcpButton, disposeImmediately: false);
+        if (showMcpBadge)
+        {
+            mcpDot = new Box
+            {
+                Size = new Vector2(6f, 6f),
+                Position = new Vector2(6f, 0f),
+                Anchor = Anchor.CentreLeft,
+                Origin = Anchor.CentreLeft,
+                Color = DevToolsTheme.TEXT_MUTED,
+            };
 
-        AddInternal(flow);
+            mcpText = new SpriteText
+            {
+                Text = "MCP 0",
+                Font = DevToolsTheme.FONT_SMALL,
+                Color = DevToolsTheme.TEXT_MUTED,
+                Position = new Vector2(16f, 0f),
+                Anchor = Anchor.CentreLeft,
+                Origin = Anchor.CentreLeft,
+            };
+
+            mcpButton = new ClickableContainer
+            {
+                Size = new Vector2(64f, 20f),
+                Anchor = Anchor.CentreLeft,
+                Origin = Anchor.CentreLeft,
+                Masking = true,
+                Action = onOpenMcp,
+                Children =
+                [
+                    new Box
+                    {
+                        RelativeSizeAxes = Axes.Both,
+                        Size = Vector2.One,
+                        Color = DevToolsTheme.STATUS_GREEN_TINT,
+                    },
+                    mcpDot,
+                    mcpText,
+                ],
+            };
+
+            items.Add(mcpButton);
+        }
+
+        items.Add(warnButton);
+        items.Add(errorButton);
+        items.Add(createDivider());
+        items.Add(expandBtn);
+
+        AddInternal(new FillFlowContainer
+        {
+            RelativeSizeAxes = Axes.Both,
+            Size = Vector2.One,
+            Direction = FillDirection.Horizontal,
+            Spacing = new Vector2(6f, 0f),
+            Padding = new MarginPadding { Left = 10f, Right = 8f },
+            Children = items,
+        });
+
         applyOpacity();
     }
 
@@ -309,7 +316,7 @@ internal sealed class FloatingPillControl : CompositeDrawable
         warnText.Text = string.Create(CultureInfo.InvariantCulture, $"W:{warningCount}");
         errorText.Text = string.Create(CultureInfo.InvariantCulture, $"E:{errorCount}");
 
-        if (mcp is not null)
+        if (mcp is not null && mcpDot is not null && mcpText is not null)
         {
             mcpDot.Color = mcp.IsRunning ? DevToolsTheme.STATUS_GREEN : DevToolsTheme.TEXT_MUTED;
             mcpText.Color = mcp.IsRunning ? DevToolsTheme.STATUS_GREEN : DevToolsTheme.TEXT_MUTED;

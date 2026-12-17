@@ -10,6 +10,7 @@ namespace kajarlabs.Framework.DevTools.UI.Controls;
 /// <summary>
 /// Performance and thread statistics tab displaying live <c>Input</c>, <c>Audio</c>, <c>Update</c>,
 /// and <c>Draw</c> metrics, renderer counters, GC memory stats, and a fixed-pool 60-frame bar chart.
+/// Uses relative-width cards so the layout adapts cleanly to both full windows and narrow test viewports.
 /// </summary>
 internal sealed class StatsTabView : CompositeDrawable
 {
@@ -36,37 +37,48 @@ internal sealed class StatsTabView : CompositeDrawable
     {
         RelativeSizeAxes = Axes.Both;
         Size = Vector2.One;
-        Padding = new MarginPadding(12f);
+        Padding = new MarginPadding(10f);
 
-        var cardsRow = new FillFlowContainer
+        // 4 responsive equal-width cards across 100% of available width (no wrapping or clipping).
+        var cardsRow = new Container
         {
             RelativeSizeAxes = Axes.X,
-            AutoSizeAxes = Axes.Y,
             Width = 1f,
-            Direction = FillDirection.Horizontal,
-            Spacing = new Vector2(8f, 8f),
+            Height = 68f,
             Children =
             [
-                createMetricCard("UpdateThread", out updatePrimary, out updateSecondary),
-                createMetricCard("DrawThread", out drawPrimary, out drawSecondary),
-                createMetricCard("Renderer", out rendererPrimary, out rendererSecondary),
-                createMetricCard("Memory & GC", out memoryPrimary, out memorySecondary),
+                createMetricCard("UpdateThread", 0.00f, 0.24f, out updatePrimary, out updateSecondary),
+                createMetricCard("DrawThread", 0.253f, 0.24f, out drawPrimary, out drawSecondary),
+                createMetricCard("Renderer", 0.506f, 0.24f, out rendererPrimary, out rendererSecondary),
+                createMetricCard("Memory & GC", 0.76f, 0.24f, out memoryPrimary, out memorySecondary),
             ],
         };
 
         auxThreadsText = new SpriteText
         {
-            Text = "InputThread: --  |  AudioThread: --",
+            Text = "Input: --  |  Audio: --",
             Font = DevToolsTheme.FONT_SMALL,
             Color = DevToolsTheme.TEXT_MUTED,
+            Position = new Vector2(2f, 76f),
         };
 
         var barsContainer = new Container
         {
             RelativeSizeAxes = Axes.Both,
             Size = Vector2.One,
-            Padding = new MarginPadding { Top = 22f, Bottom = 4f, Left = 4f, Right = 4f },
+            Padding = new MarginPadding { Top = 24f, Bottom = 6f, Left = 6f, Right = 6f },
         };
+
+        // Reference guideline at ~8.33 ms (120 FPS budget).
+        barsContainer.Add(new Box
+        {
+            RelativePositionAxes = Axes.Y,
+            RelativeSizeAxes = Axes.X,
+            Y = 1f - (8.33f / graph_max_ms),
+            Width = 1f,
+            Height = 1f,
+            Color = Color4.FromRgba(0x30363D99),
+        });
 
         var slotWidth = 1f / HISTORY_CAPACITY;
 
@@ -77,7 +89,7 @@ internal sealed class StatsTabView : CompositeDrawable
                 RelativePositionAxes = Axes.X,
                 RelativeSizeAxes = Axes.Both,
                 X = i * slotWidth,
-                Width = slotWidth * 0.78f,
+                Width = slotWidth * 0.76f,
                 Height = 0.05f,
                 Anchor = Anchor.BottomLeft,
                 Origin = Anchor.BottomLeft,
@@ -87,54 +99,64 @@ internal sealed class StatsTabView : CompositeDrawable
             barsContainer.Add(bar);
         }
 
-        var graphCard = new Container
-        {
-            RelativeSizeAxes = Axes.X,
-            Width = 1f,
-            Height = 112f,
-            Masking = true,
-            Children =
-            [
-                new Box
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    Size = Vector2.One,
-                    Color = DevToolsTheme.BORDER_SUBTLE,
-                },
-                new Container
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    Size = Vector2.One,
-                    Padding = new MarginPadding(1f),
-                    Children =
-                    [
-                        new Box
-                        {
-                            RelativeSizeAxes = Axes.Both,
-                            Size = Vector2.One,
-                            Color = DevToolsTheme.SURFACE_CARD,
-                        },
-                        new SpriteText
-                        {
-                            Text = "Draw Frame Work Time (last 60 samples, scale 0..20 ms)",
-                            Font = DevToolsTheme.FONT_SMALL,
-                            Color = DevToolsTheme.TEXT_MUTED,
-                            Position = new Vector2(8f, 6f),
-                        },
-                        barsContainer,
-                    ],
-                },
-            ],
-        };
-
-        AddInternal(new FillFlowContainer
+        // Graph card fills remaining vertical space cleanly in both Compact and Tall modes.
+        var graphWrapper = new Container
         {
             RelativeSizeAxes = Axes.Both,
             Size = Vector2.One,
-            Direction = FillDirection.Vertical,
-            Spacing = new Vector2(0f, 10f),
-            Children = [cardsRow, auxThreadsText, graphCard],
-        });
+            Padding = new MarginPadding { Top = 98f },
+            Child = new Container
+            {
+                RelativeSizeAxes = Axes.Both,
+                Size = Vector2.One,
+                Masking = true,
+                Children =
+                [
+                    new Box
+                    {
+                        RelativeSizeAxes = Axes.Both,
+                        Size = Vector2.One,
+                        Color = DevToolsTheme.BORDER_SUBTLE,
+                    },
+                    new Container
+                    {
+                        RelativeSizeAxes = Axes.Both,
+                        Size = Vector2.One,
+                        Padding = new MarginPadding(1f),
+                        Children =
+                        [
+                            new Box
+                            {
+                                RelativeSizeAxes = Axes.Both,
+                                Size = Vector2.One,
+                                Color = DevToolsTheme.SURFACE_CARD,
+                            },
+                            new SpriteText
+                            {
+                                Text = "Draw Work Time (last 60 frames)",
+                                Font = DevToolsTheme.FONT_SMALL,
+                                Color = DevToolsTheme.TEXT_MUTED,
+                                Position = new Vector2(8f, 6f),
+                            },
+                            new SpriteText
+                            {
+                                Text = "Budget: 8.33 ms (120 FPS)",
+                                Font = DevToolsTheme.FONT_SMALL,
+                                Color = DevToolsTheme.TEXT_MUTED,
+                                Anchor = Anchor.TopRight,
+                                Origin = Anchor.TopRight,
+                                Position = new Vector2(-8f, 6f),
+                            },
+                            barsContainer,
+                        ],
+                    },
+                ],
+            },
+        };
+
+        AddInternal(cardsRow);
+        AddInternal(auxThreadsText);
+        AddInternal(graphWrapper);
     }
 
     public void RecordFrameSample(double drawWorkMs)
@@ -151,7 +173,7 @@ internal sealed class StatsTabView : CompositeDrawable
         updatePrimary.Text = string.Create(CultureInfo.InvariantCulture, $"{stats.UpdateThread.LastWorkDurationMs:0.00} ms");
         updateSecondary.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"{stats.UpdateThread.TargetFrequency:0} Hz · {stats.UpdateThread.ElapsedFrameTimeMs:0.00} ms");
+            $"{stats.UpdateThread.TargetFrequency:0} Hz · {stats.UpdateThread.ElapsedFrameTimeMs:0.0} ms");
 
         drawPrimary.Text = string.Create(CultureInfo.InvariantCulture, $"{stats.DrawThread.LastWorkDurationMs:0.00} ms");
         drawPrimary.Color = stats.DrawThread.LastWorkDurationMs > 16.0
@@ -161,7 +183,7 @@ internal sealed class StatsTabView : CompositeDrawable
                 : DevToolsTheme.STATUS_GREEN;
         drawSecondary.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"{stats.DrawThread.TargetFrequency:0} Hz · {stats.DrawThread.ElapsedFrameTimeMs:0.00} ms");
+            $"{stats.DrawThread.TargetFrequency:0} Hz · {stats.DrawThread.ElapsedFrameTimeMs:0.0} ms");
 
         rendererPrimary.Text = string.Create(
             CultureInfo.InvariantCulture,
@@ -174,7 +196,7 @@ internal sealed class StatsTabView : CompositeDrawable
         memoryPrimary.Text = string.Create(CultureInfo.InvariantCulture, $"{heapMb:0.0} MB");
         memorySecondary.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"GC {stats.Gen0Collections} / {stats.Gen1Collections} / {stats.Gen2Collections}");
+            $"GC {stats.Gen0Collections}/{stats.Gen1Collections}/{stats.Gen2Collections}");
 
         auxThreadsText.Text = string.Create(
             CultureInfo.InvariantCulture,
@@ -193,13 +215,13 @@ internal sealed class StatsTabView : CompositeDrawable
 
             if (i >= historyCount)
             {
-                bar.Height = 0.03f;
+                bar.Height = 0.04f;
                 bar.Color = DevToolsTheme.BORDER_SUBTLE;
                 continue;
             }
 
             var sampleMs = frameTimeRing[(startIndex + i) % HISTORY_CAPACITY];
-            var normalized = Math.Clamp((float)(sampleMs / graph_max_ms), 0.05f, 1.0f);
+            var normalized = Math.Clamp((float)(sampleMs / graph_max_ms), 0.06f, 1.0f);
             bar.Height = normalized;
             bar.Color = sampleMs > 16.0
                 ? DevToolsTheme.STATUS_RED
@@ -211,6 +233,8 @@ internal sealed class StatsTabView : CompositeDrawable
 
     private static Container createMetricCard(
         string title,
+        float relativeX,
+        float relativeWidth,
         out SpriteText primaryValue,
         out SpriteText secondaryValue)
     {
@@ -219,6 +243,7 @@ internal sealed class StatsTabView : CompositeDrawable
             Text = "--",
             Font = DevToolsTheme.FONT_MONO_STRONG,
             Color = DevToolsTheme.TEXT_PRIMARY,
+            Position = new Vector2(0f, 18f),
         };
 
         secondaryValue = new SpriteText
@@ -226,11 +251,16 @@ internal sealed class StatsTabView : CompositeDrawable
             Text = "--",
             Font = DevToolsTheme.FONT_SMALL,
             Color = DevToolsTheme.TEXT_MUTED,
+            Position = new Vector2(0f, 38f),
         };
 
         return new Container
         {
-            Size = new Vector2(180f, 70f),
+            RelativePositionAxes = Axes.X,
+            RelativeSizeAxes = Axes.Both,
+            X = relativeX,
+            Width = relativeWidth,
+            Height = 1f,
             Masking = true,
             Children =
             [
@@ -253,13 +283,11 @@ internal sealed class StatsTabView : CompositeDrawable
                             Size = Vector2.One,
                             Color = DevToolsTheme.SURFACE_CARD,
                         },
-                        new FillFlowContainer
+                        new Container
                         {
                             RelativeSizeAxes = Axes.Both,
                             Size = Vector2.One,
-                            Direction = FillDirection.Vertical,
                             Padding = new MarginPadding(8f),
-                            Spacing = new Vector2(0f, 3f),
                             Children =
                             [
                                 new SpriteText
