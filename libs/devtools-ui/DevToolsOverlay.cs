@@ -218,7 +218,7 @@ public sealed class DevToolsOverlay : CompositeDrawable
     {
         base.Update();
 
-        if (!IsDrawerOpen && IsPillHidden)
+        if (Session.IsDisposed || (!IsDrawerOpen && IsPillHidden))
             return;
 
         if (IsDrawerOpen && ActiveTab == DevToolsTab.Stats)

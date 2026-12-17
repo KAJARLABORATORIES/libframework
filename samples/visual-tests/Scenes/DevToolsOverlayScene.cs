@@ -87,8 +87,15 @@ public sealed partial class DevToolsOverlayScene : TestScene
         });
 
         AddAssert("Drawer is in tall mode", () => overlay is { IsTallMode: true });
+    }
 
-        AddTearDownStep("Dispose DevTools session", disposeSession);
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            disposeSession();
+
+        base.Dispose(disposing);
     }
 
     private void disposeSession()

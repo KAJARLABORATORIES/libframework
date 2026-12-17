@@ -82,6 +82,41 @@ public sealed class DevToolsOverlayTests
         Assert.Equal(1.0f, overlay.FloatingPill.Alpha, 3);
     }
 
+    [Fact]
+    public void Overlay_UpdateAfterSessionDisposed_DoesNotThrow()
+    {
+        using var host = new HeadlessGameHost();
+        var session = new DevToolsSession(host);
+        var game = new DisposedSessionProbeGame(session);
+
+        host.RunFrames(game, 5);
+        Assert.True(game.SurvivedFramesAfterDispose);
+    }
+
+    private sealed class DisposedSessionProbeGame(DevToolsSession session) : Game
+    {
+        private int frame;
+
+        public bool SurvivedFramesAfterDispose { get; private set; }
+
+        protected override void Load()
+        {
+            base.Load();
+            Root.Add(new DevToolsOverlay(session, new DevToolsOverlayOptions { StartOpen = true, RefreshIntervalMs = 1.0 }));
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            frame++;
+
+            if (frame == 2)
+                session.Dispose();
+            else if (frame >= 5)
+                SurvivedFramesAfterDispose = true;
+        }
+    }
+
     private sealed class OverlayProbeGame(
         DevToolsSession session,
         IDevToolsMcpActivityFeed mcpFeed,
