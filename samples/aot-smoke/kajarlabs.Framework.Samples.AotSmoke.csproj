@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\libs\framework\kajarlabs.Framework.csproj" />
     <ProjectReference Include="..\..\libs\devtools\kajarlabs.Framework.DevTools.csproj" />
     <ProjectReference Include="..\..\libs\devtools-mcp\kajarlabs.Framework.DevTools.Mcp.csproj" />
+    <ProjectReference Include="..\..\libs\devtools-ui\kajarlabs.Framework.DevTools.UI.csproj" />
     <ProjectReference Include="..\..\libs\transforms\kajarlabs.Framework.Scene.Transforms.csproj" />
     <ProjectReference Include="..\..\libs\ui\kajarlabs.Framework.UI.csproj" />
     <ProjectReference Include="..\..\libs\testing\kajarlabs.Framework.Testing.csproj" />
