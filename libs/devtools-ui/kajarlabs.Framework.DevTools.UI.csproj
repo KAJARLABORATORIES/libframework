@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>In-game Next.js/Nuxt-style DevTools overlay UI (floating status pill, unified multi-tab drawer, frame stats, logs, scene inspector, audio mixer, and MCP activity) for kajarlabs.Framework.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="kajarlabs.Framework.DevTools.UI.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\devtools\kajarlabs.Framework.DevTools.csproj" />
+    <ProjectReference Include="..\ui\kajarlabs.Framework.UI.csproj" />
+  </ItemGroup>
+</Project>

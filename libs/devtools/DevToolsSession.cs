@@ -62,6 +62,11 @@ public sealed class DevToolsSession : IDisposable
     public TimeSpan DefaultTimeout { get; }
 
     /// <summary>
+    /// Gets a value indicating whether this session has been disposed.
+    /// </summary>
+    public bool IsDisposed => Volatile.Read(ref disposed) != 0;
+
+    /// <summary>
     /// Captures an immutable snapshot of the active scene graph rooted at <see cref="Game.Root"/>.
     /// Returns <see langword="null"/> when the host is not running or has no active game.
     /// </summary>
