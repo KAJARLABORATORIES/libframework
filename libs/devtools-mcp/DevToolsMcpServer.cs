@@ -1,10 +1,12 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using kajarlabs.Framework.DevTools.Snapshots;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -16,7 +18,7 @@ namespace kajarlabs.Framework.DevTools.Mcp;
 /// Local, NativeAOT-compatible MCP Streamable HTTP server exposing a <see cref="DevToolsSession"/>
 /// (and any optional <see cref="IDevToolsMcpToolProvider"/> extensions) strictly on <c>127.0.0.1</c>.
 /// </summary>
-public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
+public sealed partial class DevToolsMcpServer : IDevToolsMcpActivityFeed, IAsyncDisposable, IDisposable
 {
     private const string session_id_header = "Mcp-Session-Id";
 
@@ -30,6 +32,7 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
     private readonly List<Tool> protocolTools;
     private readonly Dictionary<string, DevToolsMcpTool> toolMap;
     private readonly ConcurrentDictionary<string, ActiveSession> sessions = new(StringComparer.Ordinal);
+    private readonly McpActivityTracker activityTracker = new();
     private readonly Lock lifecycleLock = new();
 
     private HttpListener? listener;
@@ -71,6 +74,23 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
     /// Gets a value indicating whether the HTTP listener is currently accepting MCP requests.
     /// </summary>
     public bool IsRunning => Volatile.Read(ref listener) is { IsListening: true };
+
+    /// <summary>
+    /// Gets the live <see cref="IDevToolsMcpActivityFeed"/> reporting server connectivity and tool invocation history.
+    /// </summary>
+    public IDevToolsMcpActivityFeed ActivityFeed => this;
+
+    /// <inheritdoc />
+    public McpActivitySnapshot GetSnapshot(long? afterSequenceId = null, int maxCount = 100)
+        => activityTracker.GetSnapshot(
+            IsRunning,
+            EndpointUri?.ToString(),
+            sessions.Count,
+            afterSequenceId,
+            maxCount);
+
+    /// <inheritdoc />
+    public void ClearHistory() => activityTracker.ClearHistory();
 
     /// <summary>
     /// Starts listening for MCP Streamable HTTP requests on <c>127.0.0.1</c>.
@@ -318,6 +338,9 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
             activeSession = existingSession;
         }
 
+        if (message is JsonRpcRequest { Method: "initialize" } initializeRequest)
+            tryRecordClientInfo(initializeRequest);
+
         response.Headers[session_id_header] = activeSession.SessionId;
 
         if (message is JsonRpcRequest rpcRequest)
@@ -402,9 +425,13 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
         CancellationToken cancellationToken)
     {
         var toolName = request.Params?.Name;
+        var startTimestamp = Stopwatch.GetTimestamp();
 
         if (string.IsNullOrWhiteSpace(toolName) || !toolMap.TryGetValue(toolName, out var tool))
         {
+            var unknownDurationMs = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
+            activityTracker.RecordToolCall(toolName ?? "(unknown)", null, unknownDurationMs, isError: true);
+
             return new CallToolResult
             {
                 IsError = true,
@@ -425,7 +452,23 @@ public sealed partial class DevToolsMcpServer : IAsyncDisposable, IDisposable
             toolResult = DevToolsMcpToolResult.Error($"Tool '{toolName}' failed: {ex.Message}");
         }
 
+        var durationMs = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
+        activityTracker.RecordToolCall(toolName, arguments?.GetRawText(), durationMs, toolResult.IsError);
+
         return toProtocolCallToolResult(toolResult);
+    }
+
+    private void tryRecordClientInfo(JsonRpcRequest initializeRequest)
+    {
+        try
+        {
+            var clientName = initializeRequest.Params?["clientInfo"]?["name"]?.GetValue<string>();
+            activityTracker.RecordClientName(clientName);
+        }
+        catch (InvalidOperationException)
+        {
+            // Ignore malformed or non-string clientInfo.name values.
+        }
     }
 
     private static CallToolResult toProtocolCallToolResult(DevToolsMcpToolResult result)
