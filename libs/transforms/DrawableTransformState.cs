@@ -12,12 +12,14 @@ internal sealed class DrawableTransformState : IDrawableExtension
     private readonly List<TransformEntry> entries = [];
     private List<PendingNotification>? pendingNotifications;
     private Dictionary<int, ISequenceTracker>? sequenceTrackers;
+    private List<ColorInfoSlot>? colorInfoPool;
     private long nextCreationOrder;
     private double lastUpdateTime = double.NaN;
     private double activeSequenceStartTime;
     private int nextSequenceId;
     private int nextScopeToken;
     private int activeScopeToken;
+    private int freeColorInfoSlotHead = -1;
     private bool hasActiveSequenceStartTime;
     private bool isDisposed;
     private bool isDrainingNotifications;
@@ -27,6 +29,8 @@ internal sealed class DrawableTransformState : IDrawableExtension
     }
 
     public int Count => entries.Count;
+
+    internal int ColorInfoPoolCount => colorInfoPool?.Count ?? 0;
 
     public bool RemoveCompletedTransforms
     {
@@ -248,7 +252,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
         return finalEndTime;
     }
 
-    public Color4 ResolveEffectiveColorForFlash(Drawable target, double atTime)
+    public ColorInfo ResolveEffectiveColorForFlash(Drawable target, double atTime)
     {
         var result = target.Color;
         var span = CollectionsMarshal.AsSpan(entries);
@@ -261,7 +265,15 @@ internal sealed class DrawableTransformState : IDrawableExtension
                 continue;
 
             if (!entry.IsCustom && entry.BuiltInTarget == BuiltInTransformTarget.Color)
-                result = entry.EndValue.AsColor4();
+            {
+                result = entry.UsesColorInfoPool
+                    ? GetColorInfoEnd(entry.EndValue.AsColorInfoSlot())
+                    : entry.EndValue.AsColor4();
+            }
+            else if (entry.CustomHandler is IColorInfoTransformHandler colorHandler)
+            {
+                result = colorHandler.EndColor;
+            }
         }
 
         return result;
@@ -429,6 +441,72 @@ internal sealed class DrawableTransformState : IDrawableExtension
         addEntryCore(target, entry);
     }
 
+    public void AddColorInfoTransform(
+        Drawable target,
+        in ColorInfo endValue,
+        double startTime,
+        double duration,
+        Easing easing = Easing.None,
+        bool hasExplicitStartValue = false,
+        in ColorInfo startValue = default,
+        ITransformObserver? observer = null,
+        int sequenceId = 0,
+        double loopDelay = 0.0,
+        int remainingLoops = 0)
+    {
+        if (endValue.HasSingleColor && (!hasExplicitStartValue || startValue.HasSingleColor))
+        {
+            AddBuiltInTransform(
+                target,
+                BuiltInTransformTarget.Color,
+                TransformValue.FromColor4(endValue.TopLeft),
+                startTime,
+                duration,
+                easing,
+                hasExplicitStartValue,
+                hasExplicitStartValue ? TransformValue.FromColor4(startValue.TopLeft) : default,
+                observer,
+                sequenceId,
+                loopDelay,
+                remainingLoops);
+            return;
+        }
+
+        validateScheduleParameters(target, startTime, duration, loopDelay, remainingLoops);
+
+        if ((uint)easing > (uint)Easing.OutPow10)
+            throw new ArgumentOutOfRangeException(nameof(easing), easing, "Unsupported easing curve.");
+
+        if (observer is null && sequenceId != 0 && sequenceTrackers is not null && sequenceTrackers.TryGetValue(sequenceId, out var tracker))
+            observer = tracker;
+
+        var slotIndex = AllocateColorInfoSlot(in startValue, in endValue);
+
+        var flags = hasExplicitStartValue
+            ? TransformEntryFlags.HasStartValue | TransformEntryFlags.ExplicitStartValue | TransformEntryFlags.UsesColorInfoPool
+            : TransformEntryFlags.UsesColorInfoPool;
+
+        var entry = new TransformEntry
+        {
+            StartTime = startTime,
+            EndTime = startTime + duration,
+            AbortTime = double.PositiveInfinity,
+            LoopDelay = loopDelay,
+            CreationOrder = ++nextCreationOrder,
+            RemainingLoops = remainingLoops,
+            SequenceId = sequenceId,
+            StartValue = default,
+            EndValue = TransformValue.FromColorInfoSlot(slotIndex),
+            CustomHandler = null,
+            Observer = observer,
+            BuiltInTarget = BuiltInTransformTarget.Color,
+            Easing = easing,
+            Flags = flags,
+        };
+
+        addEntryCore(target, entry);
+    }
+
     public void AddCustomTransform(
         Drawable target,
         CustomTransformHandler handler,
@@ -492,6 +570,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
         }
 
         entries.Clear();
+        resetColorInfoPool();
         drainNotifications(target);
         sequenceTrackers?.Clear();
     }
@@ -529,6 +608,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
                     }
                 }
 
+                releaseEntryResources(in entry);
                 continue;
             }
 
@@ -554,7 +634,10 @@ internal sealed class DrawableTransformState : IDrawableExtension
                     }
 
                     if (RemoveCompletedTransforms)
+                    {
+                        releaseEntryResources(in entry);
                         continue;
+                    }
                 }
             }
 
@@ -566,6 +649,9 @@ internal sealed class DrawableTransformState : IDrawableExtension
 
         if (write < entries.Count)
             entries.RemoveRange(write, entries.Count - write);
+
+        if (entries.Count == 0)
+            resetColorInfoPool();
 
         drainNotifications(target);
     }
@@ -599,11 +685,11 @@ internal sealed class DrawableTransformState : IDrawableExtension
             }
 
             if (!entry.HasStartValue && (!RemoveCompletedTransforms || entry.HasAbortTime))
-                entry.CaptureStartValue(target);
+                entry.CaptureStartValue(target, this);
 
             if (entry.HasAbortTime)
             {
-                entry.ApplyAt(target, entry.AbortTime);
+                entry.ApplyAt(target, this, entry.AbortTime);
                 entry.RemainingLoops = 0;
                 entry.Flags |= TransformEntryFlags.Applied | TransformEntryFlags.Completed | TransformEntryFlags.Aborted;
 
@@ -616,7 +702,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
             else if (entry.RemainingLoops < 0)
             {
                 // Infinite loops terminate deterministically at the end of the current iteration.
-                entry.ApplyEndValue(target);
+                entry.ApplyEndValue(target, this);
                 entry.RemainingLoops = 0;
                 entry.Flags |= TransformEntryFlags.Applied | TransformEntryFlags.Completed | TransformEntryFlags.Aborted;
 
@@ -636,7 +722,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
                     entry.RemainingLoops = 0;
                 }
 
-                entry.ApplyEndValue(target);
+                entry.ApplyEndValue(target, this);
                 entry.Flags |= TransformEntryFlags.Applied | TransformEntryFlags.Completed;
 
                 if (entry.Observer is not null && !entry.IsObserverNotified)
@@ -689,11 +775,11 @@ internal sealed class DrawableTransformState : IDrawableExtension
             var isZeroDuration = entry.EndTime == entry.StartTime;
 
             if (!entry.HasStartValue && (!isZeroDuration || !RemoveCompletedTransforms || entry.HasAbortTime))
-                entry.CaptureStartValue(target);
+                entry.CaptureStartValue(target, this);
 
             if (entry.HasAbortTime && currentTime >= entry.AbortTime)
             {
-                entry.ApplyAt(target, entry.AbortTime);
+                entry.ApplyAt(target, this, entry.AbortTime);
                 entry.RemainingLoops = 0;
                 entry.Flags |= TransformEntryFlags.Applied | TransformEntryFlags.Completed | TransformEntryFlags.Aborted;
 
@@ -716,7 +802,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
 
             if (currentTime >= entry.EndTime)
             {
-                entry.ApplyEndValue(target);
+                entry.ApplyEndValue(target, this);
                 entry.Flags |= TransformEntryFlags.Applied;
 
                 if (entry.RemainingLoops != 0)
@@ -741,7 +827,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
                 continue;
             }
 
-            entry.ApplyAt(target, currentTime);
+            entry.ApplyAt(target, this, currentTime);
             entry.Flags |= TransformEntryFlags.Applied;
             i++;
         }
@@ -759,8 +845,52 @@ internal sealed class DrawableTransformState : IDrawableExtension
         hasActiveSequenceStartTime = false;
         activeScopeToken = 0;
         entries.Clear();
+        resetColorInfoPool();
         pendingNotifications?.Clear();
         sequenceTrackers?.Clear();
+    }
+
+    internal int AllocateColorInfoSlot(in ColorInfo start, in ColorInfo end)
+    {
+        if (freeColorInfoSlotHead >= 0)
+        {
+            var slotIndex = freeColorInfoSlotHead;
+            var span = CollectionsMarshal.AsSpan(colorInfoPool!);
+            ref var slot = ref span[slotIndex];
+            freeColorInfoSlotHead = slot.NextFree;
+            slot.Start = start;
+            slot.End = end;
+            slot.NextFree = -1;
+            return slotIndex;
+        }
+
+        colorInfoPool ??= new List<ColorInfoSlot>(2);
+        colorInfoPool.Add(new ColorInfoSlot
+        {
+            Start = start,
+            End = end,
+            NextFree = -1,
+        });
+        return colorInfoPool.Count - 1;
+    }
+
+    internal void SetColorInfoStart(int slotIndex, ColorInfo start)
+    {
+        var span = CollectionsMarshal.AsSpan(colorInfoPool!);
+        span[slotIndex].Start = start;
+    }
+
+    internal ColorInfo GetColorInfoStart(int slotIndex)
+        => CollectionsMarshal.AsSpan(colorInfoPool!)[slotIndex].Start;
+
+    internal ColorInfo GetColorInfoEnd(int slotIndex)
+        => CollectionsMarshal.AsSpan(colorInfoPool!)[slotIndex].End;
+
+    internal void GetColorInfoEndpoints(int slotIndex, out ColorInfo start, out ColorInfo end)
+    {
+        ref readonly var slot = ref CollectionsMarshal.AsSpan(colorInfoPool!)[slotIndex];
+        start = slot.Start;
+        end = slot.End;
     }
 
     private void addEntryCore(Drawable target, TransformEntry newEntry)
@@ -794,6 +924,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
                             }
                         }
 
+                        releaseEntryResources(in existing);
                         continue;
                     }
 
@@ -818,7 +949,10 @@ internal sealed class DrawableTransformState : IDrawableExtension
                         }
 
                         if (RemoveCompletedTransforms)
+                        {
+                            releaseEntryResources(in existing);
                             continue;
+                        }
                     }
                 }
                 else if (existing.RemainingLoops != 0)
@@ -897,7 +1031,7 @@ internal sealed class DrawableTransformState : IDrawableExtension
             if (entry.StartTime > currentTime)
             {
                 if (entry.IsApplied && entry.HasStartValue)
-                    entry.ApplyStartValue(target);
+                    entry.ApplyStartValue(target, this);
 
                 entry.Flags &= ~(TransformEntryFlags.Applied | TransformEntryFlags.Completed | TransformEntryFlags.Aborted);
             }
@@ -916,7 +1050,10 @@ internal sealed class DrawableTransformState : IDrawableExtension
         for (var i = 0; i < span.Length; i++)
         {
             if (span[i].IsCompleted)
+            {
+                releaseEntryResources(in span[i]);
                 continue;
+            }
 
             if (write != i)
                 span[write] = span[i];
@@ -926,6 +1063,33 @@ internal sealed class DrawableTransformState : IDrawableExtension
 
         if (write < entries.Count)
             entries.RemoveRange(write, entries.Count - write);
+
+        if (entries.Count == 0)
+            resetColorInfoPool();
+    }
+
+    private void releaseEntryResources(in TransformEntry entry)
+    {
+        if (!entry.UsesColorInfoPool || colorInfoPool is null)
+            return;
+
+        var slotIndex = entry.EndValue.AsColorInfoSlot();
+
+        if ((uint)slotIndex >= (uint)colorInfoPool.Count)
+            return;
+
+        var span = CollectionsMarshal.AsSpan(colorInfoPool);
+        ref var slot = ref span[slotIndex];
+        slot.Start = default;
+        slot.End = default;
+        slot.NextFree = freeColorInfoSlotHead;
+        freeColorInfoSlotHead = slotIndex;
+    }
+
+    private void resetColorInfoPool()
+    {
+        colorInfoPool?.Clear();
+        freeColorInfoSlotHead = -1;
     }
 
     private TransformSequenceScope pushSequenceScope(Drawable target, double newStartTime)
@@ -1048,6 +1212,13 @@ internal sealed class DrawableTransformState : IDrawableExtension
         return startComparison != 0
             ? startComparison
             : left.CreationOrder.CompareTo(right.CreationOrder);
+    }
+
+    private struct ColorInfoSlot
+    {
+        public ColorInfo Start;
+        public ColorInfo End;
+        public int NextFree;
     }
 
     private readonly struct PendingNotification

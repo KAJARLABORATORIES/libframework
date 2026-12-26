@@ -1,6 +1,12 @@
 using kajarlabs.Framework.Bindables;
+using kajarlabs.Framework.Numerics;
 
 namespace kajarlabs.Framework.Scene.Transforms;
+
+internal interface IColorInfoTransformHandler
+{
+    ColorInfo EndColor { get; }
+}
 
 internal abstract class CustomTransformHandler
 {
@@ -13,6 +19,40 @@ internal abstract class CustomTransformHandler
     public abstract void ApplyEndValue(Drawable target);
 
     public abstract void Apply(Drawable target, double time, double startTime, double endTime);
+}
+
+internal sealed class ColorInfoCustomEasingHandler<TEasing> : CustomTransformHandler, IColorInfoTransformHandler
+    where TEasing : struct, IEasingFunction
+{
+    private readonly ColorInfo endValue;
+    private readonly TEasing easing;
+    private ColorInfo startValue;
+
+    public ColorInfoCustomEasingHandler(
+        ColorInfo startValue,
+        ColorInfo endValue,
+        TEasing easing)
+    {
+        this.startValue = startValue;
+        this.endValue = endValue;
+        this.easing = easing;
+    }
+
+    public override TransformTargetKey TargetKey => TransformTargetKey.FromBuiltIn(BuiltInTransformTarget.Color);
+
+    public ColorInfo EndColor => endValue;
+
+    public override void ReadIntoStartValue(Drawable target)
+        => startValue = target.Color;
+
+    public override void ApplyStartValue(Drawable target)
+        => target.Color = startValue;
+
+    public override void ApplyEndValue(Drawable target)
+        => target.Color = endValue;
+
+    public override void Apply(Drawable target, double time, double startTime, double endTime)
+        => target.Color = Interpolation.ValueAt(time, in startValue, in endValue, startTime, endTime, easing);
 }
 
 internal sealed class BuiltInCustomEasingHandler<TEasing> : CustomTransformHandler

@@ -284,6 +284,30 @@ public static class DrawableTransformSequenceExtensions
         => TransformSequence<TDrawable>.Create(target).FadeColor(newColor, duration, easing);
 
     /// <summary>
+    /// Animates <see cref="Drawable.Color"/> to the per-corner <paramref name="newColor"/> gradient over <paramref name="duration"/> milliseconds.
+    /// </summary>
+    public static TransformSequence<TDrawable> FadeColor<TDrawable>(
+        this TDrawable target,
+        ColorInfo newColor,
+        double duration = 0.0,
+        Easing easing = Easing.None)
+        where TDrawable : Drawable
+        => TransformSequence<TDrawable>.Create(target).FadeColor(newColor, duration, easing);
+
+    /// <summary>
+    /// Animates <see cref="Drawable.Color"/> to the per-corner <paramref name="newColor"/> gradient over <paramref name="duration"/> milliseconds
+    /// using <paramref name="easing"/>.
+    /// </summary>
+    public static TransformSequence<TDrawable> FadeColor<TDrawable, TEasing>(
+        this TDrawable target,
+        ColorInfo newColor,
+        double duration,
+        TEasing easing)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => TransformSequence<TDrawable>.Create(target).FadeColor(newColor, duration, easing);
+
+    /// <summary>
     /// Appends a <see cref="Drawable.Color"/> animation to <paramref name="newColor"/> onto <paramref name="sequence"/>.
     /// </summary>
     public static TransformSequence<TDrawable> FadeColor<TDrawable>(
@@ -305,7 +329,33 @@ public static class DrawableTransformSequenceExtensions
         where TDrawable : Drawable
         where TEasing : struct, IEasingFunction
         => sequence.AppendCustom(
-            new BuiltInCustomEasingHandler<TEasing>(BuiltInTransformTarget.Color, default, TransformValue.FromColor4(newColor), easing),
+            new ColorInfoCustomEasingHandler<TEasing>(default, ColorInfo.SingleColor(newColor), easing),
+            duration);
+
+    /// <summary>
+    /// Appends a <see cref="Drawable.Color"/> animation to the per-corner <paramref name="newColor"/> gradient onto <paramref name="sequence"/>.
+    /// </summary>
+    public static TransformSequence<TDrawable> FadeColor<TDrawable>(
+        this TransformSequence<TDrawable> sequence,
+        ColorInfo newColor,
+        double duration = 0.0,
+        Easing easing = Easing.None)
+        where TDrawable : Drawable
+        => sequence.AppendColorInfo(in newColor, duration, easing);
+
+    /// <summary>
+    /// Appends a <see cref="Drawable.Color"/> animation to the per-corner <paramref name="newColor"/> gradient onto <paramref name="sequence"/>
+    /// using <paramref name="easing"/>.
+    /// </summary>
+    public static TransformSequence<TDrawable> FadeColor<TDrawable, TEasing>(
+        this TransformSequence<TDrawable> sequence,
+        ColorInfo newColor,
+        double duration,
+        TEasing easing)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => sequence.AppendCustom(
+            new ColorInfoCustomEasingHandler<TEasing>(default, newColor, easing),
             duration);
 
     /// <summary>
@@ -334,6 +384,31 @@ public static class DrawableTransformSequenceExtensions
         => TransformSequence<TDrawable>.Create(target).FlashColor(flashColor, duration, easing);
 
     /// <summary>
+    /// Immediately flashes <see cref="Drawable.Color"/> to <paramref name="flashColor"/> at the sequence start time,
+    /// then fades back to the underlying target color over <paramref name="duration"/> milliseconds.
+    /// </summary>
+    public static TransformSequence<TDrawable> FlashColor<TDrawable>(
+        this TDrawable target,
+        ColorInfo flashColor,
+        double duration,
+        Easing easing = Easing.None)
+        where TDrawable : Drawable
+        => TransformSequence<TDrawable>.Create(target).FlashColor(flashColor, duration, easing);
+
+    /// <summary>
+    /// Immediately flashes <see cref="Drawable.Color"/> to <paramref name="flashColor"/> at the sequence start time,
+    /// then fades back to the underlying target color over <paramref name="duration"/> milliseconds using <paramref name="easing"/>.
+    /// </summary>
+    public static TransformSequence<TDrawable> FlashColor<TDrawable, TEasing>(
+        this TDrawable target,
+        ColorInfo flashColor,
+        double duration,
+        TEasing easing)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => TransformSequence<TDrawable>.Create(target).FlashColor(flashColor, duration, easing);
+
+    /// <summary>
     /// Appends a color flash from <paramref name="flashColor"/> back to the resolved target color onto <paramref name="sequence"/>.
     /// </summary>
     public static TransformSequence<TDrawable> FlashColor<TDrawable>(
@@ -354,6 +429,36 @@ public static class DrawableTransformSequenceExtensions
     public static TransformSequence<TDrawable> FlashColor<TDrawable, TEasing>(
         this TransformSequence<TDrawable> sequence,
         Color4 flashColor,
+        double duration,
+        TEasing easing)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+    {
+        var returnColor = sequence.State.ResolveEffectiveColorForFlash(sequence.Target, sequence.CurrentStartTime);
+        return sequence.FadeColor(flashColor).FadeColor(returnColor, duration, easing);
+    }
+
+    /// <summary>
+    /// Appends a color flash from <paramref name="flashColor"/> back to the resolved target color onto <paramref name="sequence"/>.
+    /// </summary>
+    public static TransformSequence<TDrawable> FlashColor<TDrawable>(
+        this TransformSequence<TDrawable> sequence,
+        ColorInfo flashColor,
+        double duration,
+        Easing easing = Easing.None)
+        where TDrawable : Drawable
+    {
+        var returnColor = sequence.State.ResolveEffectiveColorForFlash(sequence.Target, sequence.CurrentStartTime);
+        return sequence.FadeColor(flashColor).FadeColor(returnColor, duration, easing);
+    }
+
+    /// <summary>
+    /// Appends a color flash from <paramref name="flashColor"/> back to the resolved target color onto <paramref name="sequence"/>
+    /// using <paramref name="easing"/>.
+    /// </summary>
+    public static TransformSequence<TDrawable> FlashColor<TDrawable, TEasing>(
+        this TransformSequence<TDrawable> sequence,
+        ColorInfo flashColor,
         double duration,
         TEasing easing)
         where TDrawable : Drawable

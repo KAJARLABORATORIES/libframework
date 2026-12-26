@@ -304,6 +304,64 @@ public static class CustomTransformExtensions
         => appendDelegateTransform<TDrawable, Color4, TEasing, Color4Interpolator>(sequence, getter, setter, endValue, duration, easing, default, targetName);
 
     /// <summary>
+    /// Animates a custom <see cref="ColorInfo"/> property exposed via <paramref name="getter"/> and <paramref name="setter"/> without reflection.
+    /// </summary>
+    public static TransformSequence<TDrawable> TransformTo<TDrawable>(
+        this TDrawable target,
+        Func<TDrawable, ColorInfo> getter,
+        Action<TDrawable, ColorInfo> setter,
+        ColorInfo endValue,
+        double duration = 0.0,
+        Easing easing = Easing.None,
+        [CallerArgumentExpression(nameof(setter))] string? targetName = null)
+        where TDrawable : Drawable
+        => TransformSequence<TDrawable>.Create(target).TransformTo(getter, setter, endValue, duration, easing, targetName);
+
+    /// <summary>
+    /// Animates a custom <see cref="ColorInfo"/> property using <paramref name="easing"/> without reflection.
+    /// </summary>
+    public static TransformSequence<TDrawable> TransformTo<TDrawable, TEasing>(
+        this TDrawable target,
+        Func<TDrawable, ColorInfo> getter,
+        Action<TDrawable, ColorInfo> setter,
+        ColorInfo endValue,
+        double duration,
+        TEasing easing,
+        [CallerArgumentExpression(nameof(setter))] string? targetName = null)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => TransformSequence<TDrawable>.Create(target).TransformTo(getter, setter, endValue, duration, easing, targetName);
+
+    /// <summary>
+    /// Appends a custom <see cref="ColorInfo"/> property animation onto <paramref name="sequence"/> without reflection.
+    /// </summary>
+    public static TransformSequence<TDrawable> TransformTo<TDrawable>(
+        this TransformSequence<TDrawable> sequence,
+        Func<TDrawable, ColorInfo> getter,
+        Action<TDrawable, ColorInfo> setter,
+        ColorInfo endValue,
+        double duration = 0.0,
+        Easing easing = Easing.None,
+        [CallerArgumentExpression(nameof(setter))] string? targetName = null)
+        where TDrawable : Drawable
+        => sequence.TransformTo(getter, setter, endValue, duration, new DefaultEasingFunction(easing), targetName);
+
+    /// <summary>
+    /// Appends a custom <see cref="ColorInfo"/> property animation onto <paramref name="sequence"/> using <paramref name="easing"/> without reflection.
+    /// </summary>
+    public static TransformSequence<TDrawable> TransformTo<TDrawable, TEasing>(
+        this TransformSequence<TDrawable> sequence,
+        Func<TDrawable, ColorInfo> getter,
+        Action<TDrawable, ColorInfo> setter,
+        ColorInfo endValue,
+        double duration,
+        TEasing easing,
+        [CallerArgumentExpression(nameof(setter))] string? targetName = null)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => appendDelegateTransform<TDrawable, ColorInfo, TEasing, ColorInfoInterpolator>(sequence, getter, setter, endValue, duration, easing, default, targetName);
+
+    /// <summary>
     /// Animates a custom <see cref="MarginPadding"/> property exposed via <paramref name="getter"/> and <paramref name="setter"/> without reflection.
     /// </summary>
     public static TransformSequence<TDrawable> TransformTo<TDrawable>(
@@ -709,6 +767,48 @@ public static class CustomTransformExtensions
     /// <inheritdoc cref="TransformBindableTo{TDrawable}(TDrawable, Bindable{float}, float, double, Easing)"/>
     public static TransformSequence<TDrawable> TransformBindableTo<TDrawable>(
         this TDrawable target,
+        Bindable<ColorInfo> bindable,
+        ColorInfo endValue,
+        double duration = 0.0,
+        Easing easing = Easing.None)
+        where TDrawable : Drawable
+        => TransformSequence<TDrawable>.Create(target).TransformBindableTo(bindable, endValue, duration, easing);
+
+    /// <inheritdoc cref="TransformBindableTo{TDrawable, TEasing}(TDrawable, Bindable{float}, float, double, TEasing)"/>
+    public static TransformSequence<TDrawable> TransformBindableTo<TDrawable, TEasing>(
+        this TDrawable target,
+        Bindable<ColorInfo> bindable,
+        ColorInfo endValue,
+        double duration,
+        TEasing easing)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => TransformSequence<TDrawable>.Create(target).TransformBindableTo(bindable, endValue, duration, easing);
+
+    /// <inheritdoc cref="TransformBindableTo{TDrawable}(TransformSequence{TDrawable}, Bindable{float}, float, double, Easing)"/>
+    public static TransformSequence<TDrawable> TransformBindableTo<TDrawable>(
+        this TransformSequence<TDrawable> sequence,
+        Bindable<ColorInfo> bindable,
+        ColorInfo endValue,
+        double duration = 0.0,
+        Easing easing = Easing.None)
+        where TDrawable : Drawable
+        => sequence.TransformBindableTo(bindable, endValue, duration, new DefaultEasingFunction(easing));
+
+    /// <inheritdoc cref="TransformBindableTo{TDrawable, TEasing}(TransformSequence{TDrawable}, Bindable{float}, float, double, TEasing)"/>
+    public static TransformSequence<TDrawable> TransformBindableTo<TDrawable, TEasing>(
+        this TransformSequence<TDrawable> sequence,
+        Bindable<ColorInfo> bindable,
+        ColorInfo endValue,
+        double duration,
+        TEasing easing)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => appendBindableTransform<TDrawable, ColorInfo, TEasing, ColorInfoInterpolator>(sequence, bindable, endValue, duration, easing, default);
+
+    /// <inheritdoc cref="TransformBindableTo{TDrawable}(TDrawable, Bindable{float}, float, double, Easing)"/>
+    public static TransformSequence<TDrawable> TransformBindableTo<TDrawable>(
+        this TDrawable target,
         Bindable<MarginPadding> bindable,
         MarginPadding endValue,
         double duration = 0.0,
@@ -1051,6 +1151,48 @@ public static class CustomTransformExtensions
         this TransformSequence<TDrawable> sequence,
         Bindable<Color4> bindable,
         Color4 endValue,
+        double duration,
+        TEasing easing)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => sequence.TransformBindableTo(bindable, endValue, duration, easing);
+
+    /// <inheritdoc cref="TransformBindableTo{TDrawable}(TDrawable, Bindable{float}, float, double, Easing)"/>
+    public static TransformSequence<TDrawable> TransformTo<TDrawable>(
+        this TDrawable target,
+        Bindable<ColorInfo> bindable,
+        ColorInfo endValue,
+        double duration = 0.0,
+        Easing easing = Easing.None)
+        where TDrawable : Drawable
+        => target.TransformBindableTo(bindable, endValue, duration, easing);
+
+    /// <inheritdoc cref="TransformBindableTo{TDrawable, TEasing}(TDrawable, Bindable{float}, float, double, TEasing)"/>
+    public static TransformSequence<TDrawable> TransformTo<TDrawable, TEasing>(
+        this TDrawable target,
+        Bindable<ColorInfo> bindable,
+        ColorInfo endValue,
+        double duration,
+        TEasing easing)
+        where TDrawable : Drawable
+        where TEasing : struct, IEasingFunction
+        => target.TransformBindableTo(bindable, endValue, duration, easing);
+
+    /// <inheritdoc cref="TransformBindableTo{TDrawable}(TransformSequence{TDrawable}, Bindable{float}, float, double, Easing)"/>
+    public static TransformSequence<TDrawable> TransformTo<TDrawable>(
+        this TransformSequence<TDrawable> sequence,
+        Bindable<ColorInfo> bindable,
+        ColorInfo endValue,
+        double duration = 0.0,
+        Easing easing = Easing.None)
+        where TDrawable : Drawable
+        => sequence.TransformBindableTo(bindable, endValue, duration, easing);
+
+    /// <inheritdoc cref="TransformBindableTo{TDrawable, TEasing}(TransformSequence{TDrawable}, Bindable{float}, float, double, TEasing)"/>
+    public static TransformSequence<TDrawable> TransformTo<TDrawable, TEasing>(
+        this TransformSequence<TDrawable> sequence,
+        Bindable<ColorInfo> bindable,
+        ColorInfo endValue,
         double duration,
         TEasing easing)
         where TDrawable : Drawable

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using kajarlabs.Framework.Numerics;
 
 namespace kajarlabs.Framework.Scene.Transforms;
 
@@ -217,6 +218,35 @@ public readonly struct TransformSequence<TDrawable>
             easing,
             hasExplicitStartValue,
             startValue,
+            observer: null,
+            sequenceId: SequenceId,
+            loopDelay: loopDelay,
+            remainingLoops: remainingLoops);
+
+        var transformEnd = remainingLoops < 0 ? double.PositiveInfinity : CurrentStartTime + duration;
+        var nextEnd = transformEnd > EndTime ? transformEnd : EndTime;
+        return new TransformSequence<TDrawable>(Target, validState, SequenceId, OriginTime, CurrentStartTime, nextEnd, IsLooped || remainingLoops != 0);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal TransformSequence<TDrawable> AppendColorInfo(
+        in ColorInfo endValue,
+        double duration,
+        Easing easing = Easing.None,
+        bool hasExplicitStartValue = false,
+        in ColorInfo startValue = default,
+        double loopDelay = 0.0,
+        int remainingLoops = 0)
+    {
+        var validState = ensureValid();
+        validState.AddColorInfoTransform(
+            Target,
+            in endValue,
+            CurrentStartTime,
+            duration,
+            easing,
+            hasExplicitStartValue,
+            in startValue,
             observer: null,
             sequenceId: SequenceId,
             loopDelay: loopDelay,
