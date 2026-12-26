@@ -70,9 +70,20 @@ public interface IRenderer
     void DrawQuad(ITexture texture, RectangleF destination, Color4 color);
 
     /// <summary>
+    /// Queues a textured 2D quad tinted with per-corner <see cref="ColorInfo"/> covering the entire texture
+    /// using full <c>[0, 1]</c> UVs.
+    /// </summary>
+    void DrawQuad(ITexture texture, RectangleF destination, in ColorInfo color);
+
+    /// <summary>
     /// Queues a textured, color-tinted 2D quad with explicit normalized UV coordinates.
     /// </summary>
     void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color);
+
+    /// <summary>
+    /// Queues a textured 2D quad tinted with per-corner <see cref="ColorInfo"/> and explicit normalized UV coordinates.
+    /// </summary>
+    void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color);
 
     /// <summary>
     /// Queues a textured, color-tinted 2D transformed <see cref="Quad"/> covering the entire texture
@@ -81,9 +92,21 @@ public interface IRenderer
     void DrawQuad(ITexture texture, Quad destination, Color4 color);
 
     /// <summary>
+    /// Queues a textured 2D transformed <see cref="Quad"/> tinted with per-corner <see cref="ColorInfo"/>
+    /// covering the entire texture using full <c>[0, 1]</c> UVs.
+    /// </summary>
+    void DrawQuad(ITexture texture, Quad destination, in ColorInfo color);
+
+    /// <summary>
     /// Queues a textured, color-tinted 2D transformed <see cref="Quad"/> with explicit normalized UV coordinates.
     /// </summary>
     void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color);
+
+    /// <summary>
+    /// Queues a textured 2D transformed <see cref="Quad"/> tinted with per-corner <see cref="ColorInfo"/>
+    /// and explicit normalized UV coordinates.
+    /// </summary>
+    void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color);
 
     /// <summary>
     /// Queues a multi-channel signed distance field (MSDF) 2D quad with explicit normalized UV coordinates.
@@ -96,6 +119,17 @@ public interface IRenderer
         in MsdfRenderParameters parameters);
 
     /// <summary>
+    /// Queues a multi-channel signed distance field (MSDF) 2D quad tinted with per-corner <see cref="ColorInfo"/>
+    /// and explicit normalized UV coordinates.
+    /// </summary>
+    void DrawMsdfQuad(
+        ITexture texture,
+        RectangleF destination,
+        RectangleF textureCoords,
+        in ColorInfo color,
+        in MsdfRenderParameters parameters);
+
+    /// <summary>
     /// Queues a multi-channel signed distance field (MSDF) 2D transformed <see cref="Quad"/> with explicit
     /// normalized UV coordinates.
     /// </summary>
@@ -104,5 +138,16 @@ public interface IRenderer
         Quad destination,
         RectangleF textureCoords,
         Color4 color,
+        in MsdfRenderParameters parameters);
+
+    /// <summary>
+    /// Queues a multi-channel signed distance field (MSDF) 2D transformed <see cref="Quad"/> tinted with
+    /// per-corner <see cref="ColorInfo"/> and explicit normalized UV coordinates.
+    /// </summary>
+    void DrawMsdfQuad(
+        ITexture texture,
+        Quad destination,
+        RectangleF textureCoords,
+        in ColorInfo color,
         in MsdfRenderParameters parameters);
 }
