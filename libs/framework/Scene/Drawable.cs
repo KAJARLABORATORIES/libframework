@@ -47,6 +47,7 @@ public class Drawable : IDisposable
     private readonly DrawNode?[] drawNodes = new DrawNode?[3];
 
     private CacheFlags validCaches;
+    private bool inheritedGradientFromParent;
     private Vector2 cachedDrawSize;
     private Vector2 cachedAnchorPosition;
     private Vector2 cachedDrawPosition;
@@ -280,9 +281,9 @@ public class Drawable : IDisposable
     } = MarginPadding.ZERO;
 
     /// <summary>
-    /// Gets or sets the local tint color multiplied down the hierarchy.
+    /// Gets or sets the local per-corner tint color (or uniform <see cref="Color4"/>) multiplied down the hierarchy.
     /// </summary>
-    public Color4 Color
+    public ColorInfo Color
     {
         get => field;
         set
@@ -293,7 +294,7 @@ public class Drawable : IDisposable
             field = value;
             Invalidate(Invalidation.Color);
         }
-    } = Color4.WHITE;
+    } = ColorInfo.WHITE;
 
     /// <summary>
     /// Gets or sets the local opacity multiplier in <c>[0, 1]</c> multiplied down the hierarchy.
@@ -645,8 +646,51 @@ public class Drawable : IDisposable
         {
             if (!validCaches.HasFlag(CacheFlags.DrawColorInfo))
             {
-                var parentColor = Parent?.DrawColorInfo ?? Scene.DrawColorInfo.WHITE;
-                field = parentColor.Multiply(Color, Alpha);
+                if (Parent is null)
+                {
+                    inheritedGradientFromParent = false;
+                    field = Scene.DrawColorInfo.WHITE.Multiply(Color, Alpha);
+                }
+                else
+                {
+                    var parentColor = Parent.DrawColorInfo;
+
+                    if (parentColor.HasSingleColor)
+                    {
+                        inheritedGradientFromParent = false;
+                        field = parentColor.Multiply(Color, Alpha);
+                    }
+                    else
+                    {
+                        inheritedGradientFromParent = true;
+                        var parentSize = Parent.DrawSize;
+
+                        if (parentSize.X <= 0f || parentSize.Y <= 0f)
+                        {
+                            field = parentColor.Multiply(Color, Alpha);
+                        }
+                        else
+                        {
+                            var invParentSize = new Vector2(1f / parentSize.X, 1f / parentSize.Y);
+                            var localTransform = LocalTransform;
+                            var childSize = DrawSize;
+
+                            var topLeft = Vector2.Transform(Vector2.Zero, localTransform) * invParentSize;
+                            var topRight = Vector2.Transform(new Vector2(childSize.X, 0f), localTransform) * invParentSize;
+                            var bottomRight = Vector2.Transform(childSize, localTransform) * invParentSize;
+                            var bottomLeft = Vector2.Transform(new Vector2(0f, childSize.Y), localTransform) * invParentSize;
+
+                            var sampledParent = new ColorInfo(
+                                parentColor.Color.Interpolate(topLeft),
+                                parentColor.Color.Interpolate(topRight),
+                                parentColor.Color.Interpolate(bottomRight),
+                                parentColor.Color.Interpolate(bottomLeft));
+
+                            field = new DrawColorInfo(sampledParent * Color.MultiplyAlpha(Alpha));
+                        }
+                    }
+                }
+
                 validCaches |= CacheFlags.DrawColorInfo;
             }
 
@@ -713,6 +757,12 @@ public class Drawable : IDisposable
     {
         if (invalidation == Invalidation.None)
             return false;
+
+        if (inheritedGradientFromParent
+            && (invalidation & (Invalidation.Geometry | Invalidation.MiscGeometry | Invalidation.Layout | Invalidation.DrawInfo)) != Invalidation.None)
+        {
+            invalidation |= Invalidation.Color;
+        }
 
         validCaches &= ~mapInvalidationToCacheFlags(invalidation);
         InvalidationID++;

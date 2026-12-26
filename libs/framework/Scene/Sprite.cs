@@ -151,7 +151,8 @@ public class Sprite : Drawable
 
             ApplyBlending(renderer);
             renderer.SetSampler(Sampler);
-            renderer.DrawQuad(Texture, ScreenSpaceDrawQuad, TextureCoords, DrawColorInfo.Color);
+            var color = DrawColorInfo.Color;
+            renderer.DrawQuad(Texture, ScreenSpaceDrawQuad, TextureCoords, in color);
         }
     }
 }
