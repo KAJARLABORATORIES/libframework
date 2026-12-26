@@ -101,10 +101,11 @@ public sealed class DrawableInvalidationAndClockTests
         parent.Add(child);
 
         var actual = child.DrawColorInfo.Color;
-        Assert.Equal(0.4f, actual.R, precision: 4);
-        Assert.Equal(0.2f, actual.G, precision: 4);
-        Assert.Equal(0.2f, actual.B, precision: 4);
-        Assert.Equal(0.1f, actual.A, precision: 4);
+        Assert.True(actual.HasSingleColor);
+        Assert.Equal(0.4f, actual.TopLeft.R, precision: 4);
+        Assert.Equal(0.2f, actual.TopLeft.G, precision: 4);
+        Assert.Equal(0.2f, actual.TopLeft.B, precision: 4);
+        Assert.Equal(0.1f, actual.TopLeft.A, precision: 4);
 
         Assert.True(child.IsPresent);
         child.Alpha = 0f;

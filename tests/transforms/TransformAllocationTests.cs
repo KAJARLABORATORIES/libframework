@@ -183,6 +183,47 @@ public sealed class TransformAllocationTests
         Assert.Equal(0, endAllocated - startAllocated);
     }
 
+    [Fact]
+    public void GradientColorInfoUpdateAndLoopHotPathAllocatesZeroBytesAndRecyclesPoolSlots()
+    {
+        var manualClock = new TestManualClock(initialTime: 0);
+        var clock = new FramedClock(manualClock);
+        var gradA = ColorInfo.HorizontalGradient(Color4.RED, Color4.BLUE);
+        var gradB = ColorInfo.VerticalGradient(Color4.GREEN, Color4.YELLOW);
+        using var box = new Box { Clock = clock, Color = gradA };
+
+        var state = DrawableTransformState.GetOrAttach(box);
+
+        // Warm up JIT and lazy side-pool allocation.
+        box.FadeColor(gradB, 100).Then().FadeColor(gradA, 100);
+        manualClock.Seek(50);
+        box.UpdateSubTree();
+        manualClock.Seek(200);
+        box.UpdateSubTree();
+        Assert.Equal(0, state.ColorInfoPoolCount);
+
+        // Schedule a repeating gradient sequence and verify zero steady-state allocations and bounded pool size.
+        box.FadeColor(gradB, 100).Then().FadeColor(gradA, 100).Loop();
+        manualClock.Seek(210);
+        box.UpdateSubTree();
+
+        var poolSizeAfterStart = state.ColorInfoPoolCount;
+        Assert.True(poolSizeAfterStart > 0 && poolSizeAfterStart <= 2);
+
+        var startAllocated = GC.GetAllocatedBytesForCurrentThread();
+
+        for (var step = 1; step <= 60; step++)
+        {
+            manualClock.Seek(210 + (step * 15));
+            box.UpdateSubTree();
+        }
+
+        var endAllocated = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(0, endAllocated - startAllocated);
+        Assert.Equal(poolSizeAfterStart, state.ColorInfoPoolCount);
+    }
+
     private sealed class CustomValueContainer : Container
     {
         public double CustomMetric { get; set; }

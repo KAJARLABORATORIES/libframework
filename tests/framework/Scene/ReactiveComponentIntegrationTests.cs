@@ -319,11 +319,11 @@ public sealed partial class ReactiveComponentIntegrationTests
             public override void Draw(IRenderer renderer)
             {
                 var drawnSize = ScreenSpaceDrawQuad.Size;
-                var drawnColor = DrawColorInfo.Color;
+                var drawnColor = DrawColorInfo.Color.TopLeft;
                 owner.LastDrawnSize = drawnSize;
                 owner.LastDrawnColor = drawnColor;
                 ApplyBlending(renderer);
-                renderer.DrawQuad(renderer.WhitePixel, ScreenSpaceDrawQuad, drawnColor);
+                renderer.DrawQuad(renderer.WhitePixel, ScreenSpaceDrawQuad, DrawColorInfo.Color);
                 onDrawn?.Invoke(drawnSize, drawnColor);
             }
         }

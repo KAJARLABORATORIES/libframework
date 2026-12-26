@@ -378,13 +378,25 @@ public sealed class BoxAndSpriteTests
         public void DrawQuad(ITexture texture, RectangleF destination, Color4 color)
             => DrawQuad(texture, Quad.FromRectangle(destination), new RectangleF(0f, 0f, 1f, 1f), color);
 
+        public void DrawQuad(ITexture texture, RectangleF destination, in ColorInfo color)
+            => DrawQuad(texture, Quad.FromRectangle(destination), new RectangleF(0f, 0f, 1f, 1f), in color);
+
         public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color)
             => DrawQuad(texture, Quad.FromRectangle(destination), textureCoords, color);
+
+        public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color)
+            => DrawQuad(texture, Quad.FromRectangle(destination), textureCoords, in color);
 
         public void DrawQuad(ITexture texture, Quad destination, Color4 color)
             => DrawQuad(texture, destination, new RectangleF(0f, 0f, 1f, 1f), color);
 
+        public void DrawQuad(ITexture texture, Quad destination, in ColorInfo color)
+            => DrawQuad(texture, destination, new RectangleF(0f, 0f, 1f, 1f), in color);
+
         public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color)
+            => DrawCalls.Add(new RecordedDrawCall(texture, destination, textureCoords, color));
+
+        public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color)
             => DrawCalls.Add(new RecordedDrawCall(texture, destination, textureCoords, color));
 
         public void DrawMsdfQuad(
@@ -397,9 +409,25 @@ public sealed class BoxAndSpriteTests
 
         public void DrawMsdfQuad(
             ITexture texture,
+            RectangleF destination,
+            RectangleF textureCoords,
+            in ColorInfo color,
+            in MsdfRenderParameters parameters)
+            => DrawMsdfQuad(texture, Quad.FromRectangle(destination), textureCoords, in color, in parameters);
+
+        public void DrawMsdfQuad(
+            ITexture texture,
             Quad destination,
             RectangleF textureCoords,
             Color4 color,
+            in MsdfRenderParameters parameters)
+            => DrawCalls.Add(new RecordedDrawCall(texture, destination, textureCoords, color));
+
+        public void DrawMsdfQuad(
+            ITexture texture,
+            Quad destination,
+            RectangleF textureCoords,
+            in ColorInfo color,
             in MsdfRenderParameters parameters)
             => DrawCalls.Add(new RecordedDrawCall(texture, destination, textureCoords, color));
 
@@ -407,7 +435,7 @@ public sealed class BoxAndSpriteTests
             ITexture Texture,
             Quad Destination,
             RectangleF TextureCoords,
-            Color4 Color);
+            ColorInfo Color);
 
         private sealed class StubTexture : ITexture
         {
