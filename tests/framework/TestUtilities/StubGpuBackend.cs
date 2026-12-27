@@ -203,7 +203,7 @@ internal abstract class StubGpuBackend : IGpuBackend
     {
     }
 
-    public virtual void PushFragmentUniformData(nint commandBuffer, uint slotIndex, in GpuMsdfFragmentUniform uniform)
+    public virtual void PushFragmentUniformData(nint commandBuffer, uint slotIndex, ReadOnlySpan<byte> data)
     {
     }
 

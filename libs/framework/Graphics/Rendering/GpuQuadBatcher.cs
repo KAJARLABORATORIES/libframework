@@ -14,6 +14,7 @@ internal sealed class GpuQuadBatcher : IDisposable
 {
     public const int DEFAULT_MAX_QUADS_PER_BATCH = 8192;
     public const int MAX_QUADS_WITH_16BIT_INDICES = 16384;
+    private const int max_mask_stack_depth = 32;
 
     private static readonly int vertex_size_bytes = Unsafe.SizeOf<TexturedVertex2D>();
 
@@ -24,6 +25,7 @@ internal sealed class GpuQuadBatcher : IDisposable
     private readonly GpuTextureFormat colorTargetFormat;
     private readonly GpuTextureManager? textureManager;
     private readonly byte[] vertexStagingBytes;
+    private readonly MaskingParameters[] maskStack = new MaskingParameters[max_mask_stack_depth];
 
     private nint vertexBuffer;
     private nint indexBuffer;
@@ -35,6 +37,7 @@ internal sealed class GpuQuadBatcher : IDisposable
     private Matrix4x4 currentProjection = Matrix4x4.Identity;
     private nint currentTextureHandle;
     private Color4 pendingClearColor = Color4.BLACK;
+    private GpuRoundedShapeUniform currentRoundedShapeUniform;
     private bool hasIssuedRenderPassInFrame;
     private int frameDrawCallCount;
     private int frameQuadCount;
@@ -122,6 +125,10 @@ internal sealed class GpuQuadBatcher : IDisposable
 
     internal MsdfRenderParameters CurrentMsdfParameters { get; private set; }
 
+    internal int MaskStackDepth { get; private set; }
+
+    internal int ActiveMaskCount => Math.Min(MaskStackDepth, GpuMaskStackUniform.MAX_MASKS);
+
     public void BeginFrame(in GpuOffscreenFrame frame, Viewport viewport)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -136,6 +143,8 @@ internal sealed class GpuQuadBatcher : IDisposable
         currentTextureHandle = nint.Zero;
         CurrentShaderMode = QuadShaderMode.Sprite2D;
         CurrentMsdfParameters = default;
+        currentRoundedShapeUniform = default;
+        MaskStackDepth = 0;
         pendingClearColor = Color4.BLACK;
         hasIssuedRenderPassInFrame = false;
         QueuedQuadCount = 0;
@@ -192,6 +201,35 @@ internal sealed class GpuQuadBatcher : IDisposable
 
         flushQueuedQuads();
         EffectiveScissor = nextEffective;
+    }
+
+    public void PushMasking(in MaskingParameters masking)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        masking.Validate(nameof(masking));
+
+        if (!hasActiveFrame)
+            return;
+
+        if (MaskStackDepth >= max_mask_stack_depth)
+            throw new InvalidOperationException($"Maximum analytical masking stack depth ({max_mask_stack_depth}) exceeded.");
+
+        flushQueuedQuads();
+        maskStack[MaskStackDepth++] = masking;
+    }
+
+    public void PopMasking()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+
+        if (!hasActiveFrame)
+            return;
+
+        if (MaskStackDepth == 0)
+            throw new InvalidOperationException("Cannot pop masking state when the masking stack is empty.");
+
+        flushQueuedQuads();
+        MaskStackDepth--;
     }
 
     public void SetProjection(Matrix4x4? projection)
@@ -272,6 +310,58 @@ internal sealed class GpuQuadBatcher : IDisposable
         queueQuad(texture, destination, textureCoords, in color, QuadShaderMode.MsdfText2D, in parameters);
     }
 
+    public void DrawRoundedRect(RectangleF destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+        => DrawRoundedRect(Quad.FromRectangle(destination), in fillColor, in parameters);
+
+    public void DrawRoundedRect(Quad destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+    {
+        parameters.Validate(nameof(parameters));
+        var shapeUniform = parameters.ToFragmentUniform(borderOnly: false);
+        queueRoundedShapeQuad(destination, in fillColor, in shapeUniform);
+    }
+
+    public void DrawRoundedBorder(RectangleF destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+        => DrawRoundedBorder(Quad.FromRectangle(destination), in borderColor, in parameters);
+
+    public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+    {
+        parameters.Validate(nameof(parameters));
+        var shapeUniform = parameters.ToFragmentUniform(borderOnly: true);
+        queueRoundedShapeQuad(destination, in borderColor, in shapeUniform);
+    }
+
+    private void queueRoundedShapeQuad(
+        Quad destination,
+        in ColorInfo color,
+        in GpuRoundedShapeUniform shapeUniform)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+
+        if (!hasActiveFrame || EffectiveScissor.IsEmpty)
+            return;
+
+        if (QueuedQuadCount > 0
+            && (CurrentShaderMode != QuadShaderMode.RoundedShape2D
+                || currentRoundedShapeUniform != shapeUniform
+                || QueuedQuadCount >= MaxQuadsPerBatch))
+        {
+            flushQueuedQuads();
+        }
+
+        CurrentShaderMode = QuadShaderMode.RoundedShape2D;
+        currentRoundedShapeUniform = shapeUniform;
+
+        var vertices = MemoryMarshal.Cast<byte, TexturedVertex2D>(vertexStagingBytes);
+        var baseVertex = QueuedQuadCount * 4;
+
+        vertices[baseVertex + 0] = new TexturedVertex2D(destination.TopLeft, destination.TopLeft, color.TopLeft);
+        vertices[baseVertex + 1] = new TexturedVertex2D(destination.TopRight, destination.TopRight, color.TopRight);
+        vertices[baseVertex + 2] = new TexturedVertex2D(destination.BottomRight, destination.BottomRight, color.BottomRight);
+        vertices[baseVertex + 3] = new TexturedVertex2D(destination.BottomLeft, destination.BottomLeft, color.BottomLeft);
+
+        QueuedQuadCount++;
+    }
+
     private void queueQuad(
         ITexture texture,
         Quad destination,
@@ -330,6 +420,7 @@ internal sealed class GpuQuadBatcher : IDisposable
         if (faulted)
         {
             QueuedQuadCount = 0;
+            MaskStackDepth = 0;
             hasActiveFrame = false;
             activeFrame = default;
             LastFrameDrawCallCount = 0;
@@ -349,6 +440,7 @@ internal sealed class GpuQuadBatcher : IDisposable
 
         LastFrameDrawCallCount = frameDrawCallCount;
         LastFrameQuadCount = frameQuadCount;
+        MaskStackDepth = 0;
         hasActiveFrame = false;
         activeFrame = default;
     }
@@ -366,7 +458,9 @@ internal sealed class GpuQuadBatcher : IDisposable
 
     private void flushQueuedQuads()
     {
-        if (!hasActiveFrame || QueuedQuadCount == 0 || currentTextureHandle == nint.Zero)
+        var isRoundedShape = CurrentShaderMode == QuadShaderMode.RoundedShape2D;
+
+        if (!hasActiveFrame || QueuedQuadCount == 0 || (!isRoundedShape && currentTextureHandle == nint.Zero))
             return;
 
         var quadCount = QueuedQuadCount;
@@ -403,9 +497,13 @@ internal sealed class GpuQuadBatcher : IDisposable
             backend.EndCopyPass(copyPass);
         }
 
-        var fragmentShader = CurrentShaderMode == QuadShaderMode.MsdfText2D
-            ? BuiltInShaders.MSDF_TEXT_2D_FRAGMENT
-            : BuiltInShaders.SPRITE_2D_FRAGMENT;
+        var hasMask = MaskStackDepth > 0;
+        var fragmentShader = CurrentShaderMode switch
+        {
+            QuadShaderMode.MsdfText2D => hasMask ? BuiltInShaders.MSDF_TEXT_2D_MASKED_FRAGMENT : BuiltInShaders.MSDF_TEXT_2D_FRAGMENT,
+            QuadShaderMode.RoundedShape2D => BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT,
+            _ => hasMask ? BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT : BuiltInShaders.SPRITE_2D_FRAGMENT,
+        };
 
         var pipelineKey = new GpuGraphicsPipelineKey(
             BuiltInShaders.SPRITE_2D_VERTEX,
@@ -416,14 +514,31 @@ internal sealed class GpuQuadBatcher : IDisposable
             colorTargetFormat);
 
         var pipeline = pipelineCache.GetOrCreatePipeline(pipelineKey);
-        var sampler = samplerCache.GetOrCreateSampler(CurrentSampler);
+        var sampler = fragmentShader.NumSamplers > 0 ? samplerCache.GetOrCreateSampler(CurrentSampler) : nint.Zero;
 
         backend.PushVertexUniformData(activeFrame.CommandBuffer, 0, in currentProjection);
 
         if (CurrentShaderMode == QuadShaderMode.MsdfText2D)
         {
             var msdfUniform = CurrentMsdfParameters.ToFragmentUniform();
-            backend.PushFragmentUniformData(activeFrame.CommandBuffer, 0, in msdfUniform);
+            pushFragmentUniform(activeFrame.CommandBuffer, 0, in msdfUniform);
+
+            if (hasMask)
+            {
+                var maskUniform = GpuMaskStackUniform.Create(maskStack.AsSpan(0, MaskStackDepth));
+                pushFragmentUniform(activeFrame.CommandBuffer, 1, in maskUniform);
+            }
+        }
+        else if (CurrentShaderMode == QuadShaderMode.RoundedShape2D)
+        {
+            pushFragmentUniform(activeFrame.CommandBuffer, 0, in currentRoundedShapeUniform);
+            var maskUniform = GpuMaskStackUniform.Create(maskStack.AsSpan(0, MaskStackDepth));
+            pushFragmentUniform(activeFrame.CommandBuffer, 1, in maskUniform);
+        }
+        else if (hasMask)
+        {
+            var maskUniform = GpuMaskStackUniform.Create(maskStack.AsSpan(0, MaskStackDepth));
+            pushFragmentUniform(activeFrame.CommandBuffer, 0, in maskUniform);
         }
 
         var clearColor = hasIssuedRenderPassInFrame ? (Color4?)null : pendingClearColor;
@@ -439,7 +554,10 @@ internal sealed class GpuQuadBatcher : IDisposable
             backend.SetScissor(renderPass, EffectiveScissor);
             backend.BindVertexBuffer(renderPass, 0, vertexBuffer, 0);
             backend.BindIndexBuffer(renderPass, indexBuffer, 0, GpuIndexElementSize.SixteenBit);
-            backend.BindFragmentSampler(renderPass, 0, currentTextureHandle, sampler);
+
+            if (fragmentShader.NumSamplers > 0)
+                backend.BindFragmentSampler(renderPass, 0, currentTextureHandle, sampler);
+
             backend.DrawIndexedPrimitives(renderPass, (uint)(quadCount * 6), 1, 0, 0, 0);
         }
         finally
@@ -451,6 +569,13 @@ internal sealed class GpuQuadBatcher : IDisposable
         QueuedQuadCount = 0;
         frameDrawCallCount++;
         frameQuadCount += quadCount;
+    }
+
+    private void pushFragmentUniform<T>(nint commandBuffer, uint slotIndex, in T uniform)
+        where T : unmanaged
+    {
+        var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in uniform), 1));
+        backend.PushFragmentUniformData(commandBuffer, slotIndex, bytes);
     }
 
     private void uploadStaticIndexBuffer(uint indexBufferByteSize)

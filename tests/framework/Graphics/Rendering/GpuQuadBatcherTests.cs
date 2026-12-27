@@ -570,6 +570,148 @@ public sealed class GpuQuadBatcherTests
         Assert.Equal(128, renderer.LastFrameQuadCount);
     }
 
+    [Fact]
+    public void PushMaskingBatchesChildrenIntoSingleMaskedDrawCallAndSupportsNestedMasksUpToEight()
+    {
+        var backend = new BatcherRecordingBackend
+        {
+            PixelWidth = 800,
+            PixelHeight = 600,
+        };
+        using var renderer = new SdlGpuRenderer(backend, NullLogger.Instance);
+        renderer.Initialize(new nint(0x2000));
+
+        var outerMask = new MaskingParameters(Matrix3x2.Identity, new Vector2(200f, 100f), new CornerRadius(16f), smoothness: 1f);
+        var innerMask = new MaskingParameters(Matrix3x2.CreateTranslation(-20f, -10f), new Vector2(80f, 60f), CornerRadius.Top(10f), smoothness: 1.5f);
+
+        renderer.BeginFrame();
+        // Batch 1: unmasked fast path (0 fragment uniform pushes).
+        renderer.DrawQuad(renderer.WhitePixel, new RectangleF(0f, 0f, 20f, 20f), Color4.WHITE);
+
+        // Batch 2: 2 children inside outerMask batch together into 1 draw call with 1 MaskStack uniform at slot 0.
+        renderer.PushMasking(in outerMask);
+        renderer.DrawQuad(renderer.WhitePixel, new RectangleF(10f, 10f, 40f, 40f), Color4.RED);
+        renderer.DrawQuad(renderer.WhitePixel, new RectangleF(60f, 10f, 40f, 40f), Color4.GREEN);
+
+        // Batch 3: nested innerMask pushes MaskCount = 2 at slot 0.
+        renderer.PushMasking(in innerMask);
+        renderer.DrawQuad(renderer.WhitePixel, new RectangleF(20f, 15f, 30f, 30f), Color4.BLUE);
+        renderer.PopMasking();
+        renderer.PopMasking();
+        renderer.EndFrame();
+
+        Assert.Equal(3, renderer.LastFrameDrawCallCount);
+        Assert.Equal(4, renderer.LastFrameQuadCount);
+        Assert.Equal(2, backend.RawFragmentUniformPushes.Count);
+
+        // Batch 2 pushed 1 mask (528 bytes) at slot 0.
+        Assert.Equal(0u, backend.RawFragmentUniformPushes[0].SlotIndex);
+        Assert.Equal(Unsafe.SizeOf<GpuMaskStackUniform>(), backend.RawFragmentUniformPushes[0].Bytes.Length);
+        var maskUniform1 = MemoryMarshal.Read<GpuMaskStackUniform>(backend.RawFragmentUniformPushes[0].Bytes);
+        Assert.Equal(1f, maskUniform1.MaskMeta.X);
+
+        // Batch 3 pushed 2 nested masks at slot 0.
+        Assert.Equal(0u, backend.RawFragmentUniformPushes[1].SlotIndex);
+        var maskUniform2 = MemoryMarshal.Read<GpuMaskStackUniform>(backend.RawFragmentUniformPushes[1].Bytes);
+        Assert.Equal(2f, maskUniform2.MaskMeta.X);
+        Assert.Equal(16f, maskUniform2.Masks[0].Radii.X);
+        Assert.Equal(10f, maskUniform2.Masks[1].Radii.X); // TopRight
+        Assert.Equal(0f, maskUniform2.Masks[1].Radii.Y);  // BottomRight
+    }
+
+    [Fact]
+    public void DrawRoundedRectAndBorderPushShapeAndMaskUniformsWithoutRequiringTextureBinding()
+    {
+        var backend = new BatcherRecordingBackend
+        {
+            PixelWidth = 800,
+            PixelHeight = 600,
+        };
+        using var renderer = new SdlGpuRenderer(backend, NullLogger.Instance);
+        renderer.Initialize(new nint(0x2000));
+
+        var fillColor = ColorInfo.HorizontalGradient(Color4.RED, Color4.BLUE);
+        var borderColor = ColorInfo.VerticalGradient(Color4.WHITE, Color4.CYAN);
+        var rectParams = new RoundedRectParameters(
+            Matrix3x2.Identity,
+            new Vector2(120f, 40f),
+            new CornerRadius(20f),
+            borderThickness: 2f,
+            borderColor: Color4.YELLOW,
+            smoothness: 1f);
+        var borderParams = new RoundedRectParameters(
+            Matrix3x2.Identity,
+            new Vector2(120f, 40f),
+            new CornerRadius(20f),
+            borderThickness: 3f,
+            borderColor: Color4.TRANSPARENT,
+            smoothness: 1f);
+
+        renderer.BeginFrame();
+        // Rounded shape as very first draw in frame (currentTextureHandle == 0) must succeed cleanly.
+        renderer.DrawRoundedRect(new RectangleF(0f, 0f, 120f, 40f), in fillColor, in rectParams);
+        renderer.DrawRoundedBorder(new RectangleF(0f, 0f, 120f, 40f), in borderColor, in borderParams);
+        renderer.EndFrame();
+
+        Assert.Equal(2, renderer.LastFrameDrawCallCount);
+        Assert.Equal(2, renderer.LastFrameQuadCount);
+        Assert.Equal(0, backend.BindFragmentSamplerCount);
+        Assert.Equal(4, backend.RawFragmentUniformPushes.Count);
+
+        // Draw 1: slot 0 = RoundedShapeParams (Mode=0 FillAndBorder), slot 1 = MaskStackParams (MaskCount=0).
+        var shape1 = MemoryMarshal.Read<GpuRoundedShapeUniform>(backend.RawFragmentUniformPushes[0].Bytes);
+        Assert.Equal(0f, shape1.Mode);
+        Assert.Equal(2f, shape1.BorderThickness);
+        Assert.Equal(Color4.YELLOW.ToVector4(), shape1.BorderColor);
+        Assert.Equal(1u, backend.RawFragmentUniformPushes[1].SlotIndex);
+
+        // Draw 2: slot 0 = RoundedShapeParams (Mode=1 BorderOnly), slot 1 = MaskStackParams.
+        var shape2 = MemoryMarshal.Read<GpuRoundedShapeUniform>(backend.RawFragmentUniformPushes[2].Bytes);
+        Assert.Equal(1f, shape2.Mode);
+        Assert.Equal(3f, shape2.BorderThickness);
+        Assert.Equal(Vector4.Zero, shape2.BorderColor);
+    }
+
+    [Fact]
+    public void MaskedMsdfAndRoundedShapeQueuingAllocatesZeroHeapBytes()
+    {
+        var backend = new NoOpGpuBackend();
+        using var renderer = new SdlGpuRenderer(backend, NullLogger.Instance);
+        renderer.Initialize(new nint(0x2000));
+
+        using var atlas = renderer.CreateTexture(64, 64);
+        var msdf = new MsdfRenderParameters(4f, 64, 64);
+        var mask = new MaskingParameters(Matrix3x2.Identity, new Vector2(200f, 200f), new CornerRadius(12f));
+        var shape = new RoundedRectParameters(Matrix3x2.Identity, new Vector2(100f, 40f), new CornerRadius(8f), 2f, Color4.WHITE);
+        var fill = ColorInfo.SingleColor(Color4.BLUE);
+        var quad = Quad.FromRectangle(new RectangleF(0f, 0f, 100f, 40f));
+        var uvs = new RectangleF(0f, 0f, 1f, 1f);
+
+        // Warm up JIT and pipeline cache.
+        renderer.BeginFrame();
+        renderer.PushMasking(in mask);
+        renderer.DrawMsdfQuad(atlas, quad, uvs, Color4.WHITE, in msdf);
+        renderer.DrawRoundedRect(quad, in fill, in shape);
+        renderer.PopMasking();
+        renderer.EndFrame();
+
+        renderer.BeginFrame();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        renderer.PushMasking(in mask);
+        for (var i = 0; i < 32; i++)
+            renderer.DrawMsdfQuad(atlas, quad, uvs, Color4.WHITE, in msdf);
+        renderer.DrawRoundedRect(quad, in fill, in shape);
+        renderer.PopMasking();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        renderer.EndFrame();
+
+        Assert.Equal(0, allocated);
+        Assert.Equal(2, renderer.LastFrameDrawCallCount);
+        Assert.Equal(33, renderer.LastFrameQuadCount);
+    }
+
+    private sealed class NoOpGpuBackend : StubGpuBackend;
+
     private sealed class BatcherRecordingBackend : StubGpuBackend
     {
         private readonly Dictionary<nint, byte[]> mappedBytes = [];
@@ -588,6 +730,8 @@ public sealed class GpuQuadBatcherTests
         public List<(bool Cycled, TexturedVertex2D[] Vertices)> VertexUploads { get; } = [];
         public List<Color4?> RenderPassClearColors { get; } = [];
         public List<(uint SlotIndex, GpuMsdfFragmentUniform Uniform)> FragmentUniformPushes { get; } = [];
+        public List<(uint SlotIndex, byte[] Bytes)> RawFragmentUniformPushes { get; } = [];
+        public int BindFragmentSamplerCount { get; private set; }
         public List<RecordedDrawCall> DrawCalls { get; } = [];
         public int ClearColorTargetCount { get; private set; }
         public Color4 LastClearColorTargetColor { get; private set; }
@@ -674,11 +818,19 @@ public sealed class GpuQuadBatcherTests
 
         public override void SetScissor(nint renderPass, RectangleI scissor) => activeScissor = scissor;
 
+        public override void BindFragmentSampler(nint renderPass, uint firstSlot, nint texture, nint sampler)
+            => BindFragmentSamplerCount++;
+
         public override void PushVertexUniformData(nint commandBuffer, uint slotIndex, in Matrix4x4 matrix)
             => activeProjection = matrix;
 
-        public override void PushFragmentUniformData(nint commandBuffer, uint slotIndex, in GpuMsdfFragmentUniform uniform)
-            => FragmentUniformPushes.Add((slotIndex, uniform));
+        public override void PushFragmentUniformData(nint commandBuffer, uint slotIndex, ReadOnlySpan<byte> data)
+        {
+            RawFragmentUniformPushes.Add((slotIndex, data.ToArray()));
+
+            if (data.Length == Unsafe.SizeOf<GpuMsdfFragmentUniform>())
+                FragmentUniformPushes.Add((slotIndex, MemoryMarshal.Read<GpuMsdfFragmentUniform>(data)));
+        }
 
         public override void DrawIndexedPrimitives(
             nint renderPass,

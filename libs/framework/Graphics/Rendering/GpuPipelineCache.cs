@@ -45,7 +45,8 @@ internal sealed class GpuPipelineCache : IDisposable
 
     public nint GetOrCreatePipeline(GpuGraphicsPipelineKey key)
     {
-        ArgumentNullException.ThrowIfNull(key);
+        if (key.VertexShader is null || key.FragmentShader is null || key.VertexLayout is null)
+            throw new ArgumentException("Pipeline key must specify vertex shader, fragment shader, and vertex layout.", nameof(key));
 
         lock (cacheLock)
         {

@@ -216,6 +216,25 @@ internal static class CoreSubsystemsChecks
             }
         }
 
+        using (var roundedHost = new HeadlessGameHost())
+        {
+            using var roundedGame = new RoundedMaskingSmokeGame();
+            roundedHost.RunFrames(roundedGame, 4);
+
+            var pillClamped = new CornerRadius(float.MaxValue).ClampTo(new Vector2(120f, 40f));
+
+            if (MathF.Abs(pillClamped.TopLeft - 20f) > 0.01f
+                || RuntimeHelpers.IsReferenceOrContainsReferences<CornerRadius>()
+                || RuntimeHelpers.IsReferenceOrContainsReferences<MaskingParameters>()
+                || RuntimeHelpers.IsReferenceOrContainsReferences<RoundedRectParameters>()
+                || roundedGame.OutsideCornerAccepted
+                || !roundedGame.InsideCenterAccepted
+                || roundedHost.Renderer.LastFrameQuadCount < 2)
+            {
+                throw new InvalidOperationException("CornerRadius, SDF masking, and RoundedBox check failed under NativeAOT.");
+            }
+        }
+
         return 0;
     }
 }
@@ -449,6 +468,68 @@ internal sealed class SceneBoxSpriteSmokeGame : Game
     {
         if (disposing)
             spriteTexture?.Dispose();
+
+        base.Dispose(disposing);
+    }
+}
+
+internal sealed class RoundedMaskingSmokeGame : Game
+{
+    private readonly ManualResetEventSlim drawObserved = new(false);
+    private Container? roundedContainer;
+    private int updates;
+
+    public bool OutsideCornerAccepted { get; private set; } = true;
+    public bool InsideCenterAccepted { get; private set; }
+
+    protected override void Load()
+    {
+        roundedContainer = new Container
+        {
+            Size = new Vector2(120f, 40f),
+            Masking = true,
+            CornerRadius = new CornerRadius(20f, 10f, 0f, 10f),
+            BorderThickness = 2f,
+            BorderColor = ColorInfo.HorizontalGradient(Color4.CYAN, Color4.MAGENTA),
+            MaskingSmoothness = 1f,
+            Child = new RoundedBox
+            {
+                RelativeSizeAxes = Axes.Both,
+                Size = Vector2.One,
+                CornerRadius = float.MaxValue,
+                Color = Color4.BLUE,
+                BorderThickness = 1f,
+                BorderColor = Color4.WHITE,
+            },
+        };
+
+        Root.Add(roundedContainer);
+    }
+
+    protected override void Update()
+    {
+        updates++;
+
+        if (roundedContainer is not null)
+        {
+            OutsideCornerAccepted = roundedContainer.ReceivePositionalInputAt(roundedContainer.ToScreenSpace(new Vector2(1f, 1f)));
+            InsideCenterAccepted = roundedContainer.ReceivePositionalInputAt(roundedContainer.ToScreenSpace(new Vector2(60f, 20f)));
+        }
+
+        if (updates >= 3 && !drawObserved.Wait(TimeSpan.FromSeconds(5)))
+            throw new TimeoutException("DrawThread did not render rounded masking smoke scene within timeout.");
+    }
+
+    protected override void Draw()
+    {
+        if (Volatile.Read(ref updates) >= 2)
+            drawObserved.Set();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            drawObserved.Dispose();
 
         base.Dispose(disposing);
     }

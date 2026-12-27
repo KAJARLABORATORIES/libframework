@@ -65,17 +65,23 @@ compile_one() {
 compile_one "Sprite2D.vert" "vertex"
 compile_one "Sprite2D.frag" "fragment"
 compile_one "MsdfText2D.frag" "fragment"
+compile_one "Sprite2DMasked.frag" "fragment"
+compile_one "MsdfText2DMasked.frag" "fragment"
+compile_one "RoundedShape2D.frag" "fragment"
 
 if [[ "$check_only" == "true" ]]; then
-  for file in Sprite2D.vert.spv Sprite2D.vert.dxil Sprite2D.vert.msl Sprite2D.frag.spv Sprite2D.frag.dxil Sprite2D.frag.msl MsdfText2D.frag.spv MsdfText2D.frag.dxil MsdfText2D.frag.msl; do
-    if [[ ! -f "$compiled_dir/$file" ]]; then
-      echo "Missing committed shader artifact: $file" >&2
-      exit 1
-    fi
-    if ! cmp -s "$output_dir/$file" "$compiled_dir/$file"; then
-      echo "Shader artifact out of date: $file" >&2
-      exit 1
-    fi
+  for name in Sprite2D.vert Sprite2D.frag MsdfText2D.frag Sprite2DMasked.frag MsdfText2DMasked.frag RoundedShape2D.frag; do
+    for ext in spv dxil msl; do
+      file="$name.$ext"
+      if [[ ! -f "$compiled_dir/$file" ]]; then
+        echo "Missing committed shader artifact: $file" >&2
+        exit 1
+      fi
+      if ! cmp -s "$output_dir/$file" "$compiled_dir/$file"; then
+        echo "Shader artifact out of date: $file" >&2
+        exit 1
+      fi
+    done
   done
   echo "All compiled shader artifacts match the HLSL sources."
 else

@@ -496,11 +496,8 @@ internal sealed class SdlGpuBackend : IGpuBackend
         SDL.PushGPUVertexUniformData(commandBuffer, slotIndex, bytes, (uint)bytes.Length);
     }
 
-    public void PushFragmentUniformData(nint commandBuffer, uint slotIndex, in GpuMsdfFragmentUniform uniform)
-    {
-        var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in uniform), 1));
-        SDL.PushGPUFragmentUniformData(commandBuffer, slotIndex, bytes, (uint)bytes.Length);
-    }
+    public void PushFragmentUniformData(nint commandBuffer, uint slotIndex, ReadOnlySpan<byte> data)
+        => SDL.PushGPUFragmentUniformData(commandBuffer, slotIndex, data, (uint)data.Length);
 
     public void DrawIndexedPrimitives(
         nint renderPass,

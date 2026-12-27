@@ -1,0 +1,385 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct MaskEntry
+{
+    float4 Row0;
+    float4 Row1;
+    float4 Radii;
+    float4 Params;
+};
+
+struct type_MaskStackParams
+{
+    float4 MaskMeta;
+    MaskEntry Masks[8];
+};
+
+struct main0_out
+{
+    float4 out_var_SV_Target0 [[color(0)]];
+};
+
+struct main0_in
+{
+    float2 in_var_TEXCOORD0 [[user(locn0)]];
+    float4 in_var_TEXCOORD1 [[user(locn1)]];
+    float2 in_var_TEXCOORD2 [[user(locn2)]];
+};
+
+fragment main0_out main0(main0_in in [[stage_in]], constant type_MaskStackParams& MaskStackParams [[buffer(0)]], texture2d<float> SpriteTexture [[texture(0)]], sampler SpriteSampler [[sampler(0)]])
+{
+    main0_out out = {};
+    float4 _55 = SpriteTexture.sample(SpriteSampler, in.in_var_TEXCOORD0);
+    float4 _56 = _55 * in.in_var_TEXCOORD1;
+    int _60 = int(MaskStackParams.MaskMeta.x + 0.5);
+    float _127;
+    if (0 < _60)
+    {
+        float _126;
+        do
+        {
+            float3 _74 = float3(in.in_var_TEXCOORD2, 1.0);
+            float _76 = dot(_74, MaskStackParams.Masks[0].Row0.xyz);
+            float _78 = dot(_74, MaskStackParams.Masks[0].Row1.xyz);
+            float2 _89;
+            if (_76 >= 0.0)
+            {
+                _89 = MaskStackParams.Masks[0].Radii.xy;
+            }
+            else
+            {
+                _89 = MaskStackParams.Masks[0].Radii.zw;
+            }
+            float _96;
+            if (_78 < 0.0)
+            {
+                _96 = _89.x;
+            }
+            else
+            {
+                _96 = _89.y;
+            }
+            float2 _100 = (abs(float2(_76, _78)) - float2(MaskStackParams.Masks[0].Row0.w, MaskStackParams.Masks[0].Row1.w)) + float2(_96);
+            float _110 = ((precise::min(precise::max(_100.x, _100.y), 0.0) + length(precise::max(_100, float2(0.0)))) - _96) + MaskStackParams.Masks[0].Params.y;
+            if (MaskStackParams.Masks[0].Params.x <= 0.0)
+            {
+                _126 = float(_110 <= 0.0);
+                break;
+            }
+            _126 = fast::clamp(0.5 - ((_110 / precise::max(length(float2(dfdx(_110), dfdy(_110))), 9.9999997473787516355514526367188e-06)) / MaskStackParams.Masks[0].Params.x), 0.0, 1.0);
+            break;
+        } while(false);
+        _127 = _126;
+    }
+    else
+    {
+        _127 = 1.0;
+    }
+    float _195;
+    if (1 < _60)
+    {
+        float _193;
+        do
+        {
+            float3 _141 = float3(in.in_var_TEXCOORD2, 1.0);
+            float _143 = dot(_141, MaskStackParams.Masks[1].Row0.xyz);
+            float _145 = dot(_141, MaskStackParams.Masks[1].Row1.xyz);
+            float2 _156;
+            if (_143 >= 0.0)
+            {
+                _156 = MaskStackParams.Masks[1].Radii.xy;
+            }
+            else
+            {
+                _156 = MaskStackParams.Masks[1].Radii.zw;
+            }
+            float _163;
+            if (_145 < 0.0)
+            {
+                _163 = _156.x;
+            }
+            else
+            {
+                _163 = _156.y;
+            }
+            float2 _167 = (abs(float2(_143, _145)) - float2(MaskStackParams.Masks[1].Row0.w, MaskStackParams.Masks[1].Row1.w)) + float2(_163);
+            float _177 = ((precise::min(precise::max(_167.x, _167.y), 0.0) + length(precise::max(_167, float2(0.0)))) - _163) + MaskStackParams.Masks[1].Params.y;
+            if (MaskStackParams.Masks[1].Params.x <= 0.0)
+            {
+                _193 = float(_177 <= 0.0);
+                break;
+            }
+            _193 = fast::clamp(0.5 - ((_177 / precise::max(length(float2(dfdx(_177), dfdy(_177))), 9.9999997473787516355514526367188e-06)) / MaskStackParams.Masks[1].Params.x), 0.0, 1.0);
+            break;
+        } while(false);
+        _195 = _127 * _193;
+    }
+    else
+    {
+        _195 = _127;
+    }
+    float _263;
+    if (2 < _60)
+    {
+        float _261;
+        do
+        {
+            float3 _209 = float3(in.in_var_TEXCOORD2, 1.0);
+            float _211 = dot(_209, MaskStackParams.Masks[2].Row0.xyz);
+            float _213 = dot(_209, MaskStackParams.Masks[2].Row1.xyz);
+            float2 _224;
+            if (_211 >= 0.0)
+            {
+                _224 = MaskStackParams.Masks[2].Radii.xy;
+            }
+            else
+            {
+                _224 = MaskStackParams.Masks[2].Radii.zw;
+            }
+            float _231;
+            if (_213 < 0.0)
+            {
+                _231 = _224.x;
+            }
+            else
+            {
+                _231 = _224.y;
+            }
+            float2 _235 = (abs(float2(_211, _213)) - float2(MaskStackParams.Masks[2].Row0.w, MaskStackParams.Masks[2].Row1.w)) + float2(_231);
+            float _245 = ((precise::min(precise::max(_235.x, _235.y), 0.0) + length(precise::max(_235, float2(0.0)))) - _231) + MaskStackParams.Masks[2].Params.y;
+            if (MaskStackParams.Masks[2].Params.x <= 0.0)
+            {
+                _261 = float(_245 <= 0.0);
+                break;
+            }
+            _261 = fast::clamp(0.5 - ((_245 / precise::max(length(float2(dfdx(_245), dfdy(_245))), 9.9999997473787516355514526367188e-06)) / MaskStackParams.Masks[2].Params.x), 0.0, 1.0);
+            break;
+        } while(false);
+        _263 = _195 * _261;
+    }
+    else
+    {
+        _263 = _195;
+    }
+    float _331;
+    if (3 < _60)
+    {
+        float _329;
+        do
+        {
+            float3 _277 = float3(in.in_var_TEXCOORD2, 1.0);
+            float _279 = dot(_277, MaskStackParams.Masks[3].Row0.xyz);
+            float _281 = dot(_277, MaskStackParams.Masks[3].Row1.xyz);
+            float2 _292;
+            if (_279 >= 0.0)
+            {
+                _292 = MaskStackParams.Masks[3].Radii.xy;
+            }
+            else
+            {
+                _292 = MaskStackParams.Masks[3].Radii.zw;
+            }
+            float _299;
+            if (_281 < 0.0)
+            {
+                _299 = _292.x;
+            }
+            else
+            {
+                _299 = _292.y;
+            }
+            float2 _303 = (abs(float2(_279, _281)) - float2(MaskStackParams.Masks[3].Row0.w, MaskStackParams.Masks[3].Row1.w)) + float2(_299);
+            float _313 = ((precise::min(precise::max(_303.x, _303.y), 0.0) + length(precise::max(_303, float2(0.0)))) - _299) + MaskStackParams.Masks[3].Params.y;
+            if (MaskStackParams.Masks[3].Params.x <= 0.0)
+            {
+                _329 = float(_313 <= 0.0);
+                break;
+            }
+            _329 = fast::clamp(0.5 - ((_313 / precise::max(length(float2(dfdx(_313), dfdy(_313))), 9.9999997473787516355514526367188e-06)) / MaskStackParams.Masks[3].Params.x), 0.0, 1.0);
+            break;
+        } while(false);
+        _331 = _263 * _329;
+    }
+    else
+    {
+        _331 = _263;
+    }
+    float _399;
+    if (4 < _60)
+    {
+        float _397;
+        do
+        {
+            float3 _345 = float3(in.in_var_TEXCOORD2, 1.0);
+            float _347 = dot(_345, MaskStackParams.Masks[4].Row0.xyz);
+            float _349 = dot(_345, MaskStackParams.Masks[4].Row1.xyz);
+            float2 _360;
+            if (_347 >= 0.0)
+            {
+                _360 = MaskStackParams.Masks[4].Radii.xy;
+            }
+            else
+            {
+                _360 = MaskStackParams.Masks[4].Radii.zw;
+            }
+            float _367;
+            if (_349 < 0.0)
+            {
+                _367 = _360.x;
+            }
+            else
+            {
+                _367 = _360.y;
+            }
+            float2 _371 = (abs(float2(_347, _349)) - float2(MaskStackParams.Masks[4].Row0.w, MaskStackParams.Masks[4].Row1.w)) + float2(_367);
+            float _381 = ((precise::min(precise::max(_371.x, _371.y), 0.0) + length(precise::max(_371, float2(0.0)))) - _367) + MaskStackParams.Masks[4].Params.y;
+            if (MaskStackParams.Masks[4].Params.x <= 0.0)
+            {
+                _397 = float(_381 <= 0.0);
+                break;
+            }
+            _397 = fast::clamp(0.5 - ((_381 / precise::max(length(float2(dfdx(_381), dfdy(_381))), 9.9999997473787516355514526367188e-06)) / MaskStackParams.Masks[4].Params.x), 0.0, 1.0);
+            break;
+        } while(false);
+        _399 = _331 * _397;
+    }
+    else
+    {
+        _399 = _331;
+    }
+    float _467;
+    if (5 < _60)
+    {
+        float _465;
+        do
+        {
+            float3 _413 = float3(in.in_var_TEXCOORD2, 1.0);
+            float _415 = dot(_413, MaskStackParams.Masks[5].Row0.xyz);
+            float _417 = dot(_413, MaskStackParams.Masks[5].Row1.xyz);
+            float2 _428;
+            if (_415 >= 0.0)
+            {
+                _428 = MaskStackParams.Masks[5].Radii.xy;
+            }
+            else
+            {
+                _428 = MaskStackParams.Masks[5].Radii.zw;
+            }
+            float _435;
+            if (_417 < 0.0)
+            {
+                _435 = _428.x;
+            }
+            else
+            {
+                _435 = _428.y;
+            }
+            float2 _439 = (abs(float2(_415, _417)) - float2(MaskStackParams.Masks[5].Row0.w, MaskStackParams.Masks[5].Row1.w)) + float2(_435);
+            float _449 = ((precise::min(precise::max(_439.x, _439.y), 0.0) + length(precise::max(_439, float2(0.0)))) - _435) + MaskStackParams.Masks[5].Params.y;
+            if (MaskStackParams.Masks[5].Params.x <= 0.0)
+            {
+                _465 = float(_449 <= 0.0);
+                break;
+            }
+            _465 = fast::clamp(0.5 - ((_449 / precise::max(length(float2(dfdx(_449), dfdy(_449))), 9.9999997473787516355514526367188e-06)) / MaskStackParams.Masks[5].Params.x), 0.0, 1.0);
+            break;
+        } while(false);
+        _467 = _399 * _465;
+    }
+    else
+    {
+        _467 = _399;
+    }
+    float _535;
+    if (6 < _60)
+    {
+        float _533;
+        do
+        {
+            float3 _481 = float3(in.in_var_TEXCOORD2, 1.0);
+            float _483 = dot(_481, MaskStackParams.Masks[6].Row0.xyz);
+            float _485 = dot(_481, MaskStackParams.Masks[6].Row1.xyz);
+            float2 _496;
+            if (_483 >= 0.0)
+            {
+                _496 = MaskStackParams.Masks[6].Radii.xy;
+            }
+            else
+            {
+                _496 = MaskStackParams.Masks[6].Radii.zw;
+            }
+            float _503;
+            if (_485 < 0.0)
+            {
+                _503 = _496.x;
+            }
+            else
+            {
+                _503 = _496.y;
+            }
+            float2 _507 = (abs(float2(_483, _485)) - float2(MaskStackParams.Masks[6].Row0.w, MaskStackParams.Masks[6].Row1.w)) + float2(_503);
+            float _517 = ((precise::min(precise::max(_507.x, _507.y), 0.0) + length(precise::max(_507, float2(0.0)))) - _503) + MaskStackParams.Masks[6].Params.y;
+            if (MaskStackParams.Masks[6].Params.x <= 0.0)
+            {
+                _533 = float(_517 <= 0.0);
+                break;
+            }
+            _533 = fast::clamp(0.5 - ((_517 / precise::max(length(float2(dfdx(_517), dfdy(_517))), 9.9999997473787516355514526367188e-06)) / MaskStackParams.Masks[6].Params.x), 0.0, 1.0);
+            break;
+        } while(false);
+        _535 = _467 * _533;
+    }
+    else
+    {
+        _535 = _467;
+    }
+    float _603;
+    if (7 < _60)
+    {
+        float _601;
+        do
+        {
+            float3 _549 = float3(in.in_var_TEXCOORD2, 1.0);
+            float _551 = dot(_549, MaskStackParams.Masks[7].Row0.xyz);
+            float _553 = dot(_549, MaskStackParams.Masks[7].Row1.xyz);
+            float2 _564;
+            if (_551 >= 0.0)
+            {
+                _564 = MaskStackParams.Masks[7].Radii.xy;
+            }
+            else
+            {
+                _564 = MaskStackParams.Masks[7].Radii.zw;
+            }
+            float _571;
+            if (_553 < 0.0)
+            {
+                _571 = _564.x;
+            }
+            else
+            {
+                _571 = _564.y;
+            }
+            float2 _575 = (abs(float2(_551, _553)) - float2(MaskStackParams.Masks[7].Row0.w, MaskStackParams.Masks[7].Row1.w)) + float2(_571);
+            float _585 = ((precise::min(precise::max(_575.x, _575.y), 0.0) + length(precise::max(_575, float2(0.0)))) - _571) + MaskStackParams.Masks[7].Params.y;
+            if (MaskStackParams.Masks[7].Params.x <= 0.0)
+            {
+                _601 = float(_585 <= 0.0);
+                break;
+            }
+            _601 = fast::clamp(0.5 - ((_585 / precise::max(length(float2(dfdx(_585), dfdy(_585))), 9.9999997473787516355514526367188e-06)) / MaskStackParams.Masks[7].Params.x), 0.0, 1.0);
+            break;
+        } while(false);
+        _603 = _535 * _601;
+    }
+    else
+    {
+        _603 = _535;
+    }
+    out.out_var_SV_Target0 = float4(_56.xyz, _56.w * _603);
+    return out;
+}
+

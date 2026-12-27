@@ -113,7 +113,7 @@ internal interface IGpuBackend
 
     void PushVertexUniformData(nint commandBuffer, uint slotIndex, in Matrix4x4 matrix);
 
-    void PushFragmentUniformData(nint commandBuffer, uint slotIndex, in GpuMsdfFragmentUniform uniform);
+    void PushFragmentUniformData(nint commandBuffer, uint slotIndex, ReadOnlySpan<byte> data);
 
     void DrawIndexedPrimitives(
         nint renderPass,

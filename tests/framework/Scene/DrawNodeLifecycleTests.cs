@@ -198,6 +198,10 @@ public sealed class DrawNodeLifecycleTests
 
         public void SetScissor(RectangleI? scissor) => Operations.Add($"Scissor:{scissor?.ToString() ?? "null"}");
 
+        public void PushMasking(in MaskingParameters masking) => Operations.Add("PushMasking");
+
+        public void PopMasking() => Operations.Add("PopMasking");
+
         public void SetProjection(Matrix4x4? projection)
         {
         }
@@ -260,6 +264,18 @@ public sealed class DrawNodeLifecycleTests
             in ColorInfo color,
             in MsdfRenderParameters parameters)
             => DrawQuad(texture, destination, in color);
+
+        public void DrawRoundedRect(RectangleF destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+            => Operations.Add("DrawRoundedRect");
+
+        public void DrawRoundedRect(Quad destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+            => Operations.Add("DrawRoundedRect");
+
+        public void DrawRoundedBorder(RectangleF destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+            => Operations.Add("DrawRoundedBorder");
+
+        public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+            => Operations.Add("DrawRoundedBorder");
 
         private sealed class StubTexture : ITexture
         {

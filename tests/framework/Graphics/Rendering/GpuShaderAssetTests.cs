@@ -26,7 +26,29 @@ public sealed class GpuShaderAssetTests
         Assert.Equal(0u, BuiltInShaders.MSDF_TEXT_2D_FRAGMENT.NumStorageTextures);
         Assert.Equal(0u, BuiltInShaders.MSDF_TEXT_2D_FRAGMENT.NumStorageBuffers);
 
-        foreach (var descriptor in new[] { BuiltInShaders.SPRITE_2D_VERTEX, BuiltInShaders.SPRITE_2D_FRAGMENT, BuiltInShaders.MSDF_TEXT_2D_FRAGMENT })
+        Assert.Equal(GpuShaderStage.Fragment, BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT.Stage);
+        Assert.Equal(1u, BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT.NumUniformBuffers);
+        Assert.Equal(1u, BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT.NumSamplers);
+
+        Assert.Equal(GpuShaderStage.Fragment, BuiltInShaders.MSDF_TEXT_2D_MASKED_FRAGMENT.Stage);
+        Assert.Equal(2u, BuiltInShaders.MSDF_TEXT_2D_MASKED_FRAGMENT.NumUniformBuffers);
+        Assert.Equal(1u, BuiltInShaders.MSDF_TEXT_2D_MASKED_FRAGMENT.NumSamplers);
+
+        Assert.Equal(GpuShaderStage.Fragment, BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT.Stage);
+        Assert.Equal(2u, BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT.NumUniformBuffers);
+        Assert.Equal(0u, BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT.NumSamplers);
+
+        var allShaders = new[]
+        {
+            BuiltInShaders.SPRITE_2D_VERTEX,
+            BuiltInShaders.SPRITE_2D_FRAGMENT,
+            BuiltInShaders.MSDF_TEXT_2D_FRAGMENT,
+            BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT,
+            BuiltInShaders.MSDF_TEXT_2D_MASKED_FRAGMENT,
+            BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT,
+        };
+
+        foreach (var descriptor in allShaders)
         {
             var spirv = descriptor.SelectVariant(GpuShaderFormats.SpirV);
             Assert.Equal("main", spirv.Entrypoint);
@@ -56,6 +78,22 @@ public sealed class GpuShaderAssetTests
             BuiltInShaders.MSDF_TEXT_2D_FRAGMENT.SelectVariant(GpuShaderFormats.Msl).LoadBytecode().Span);
         Assert.Contains("MsdfParams", msdfMsl, StringComparison.Ordinal);
         Assert.Contains("fwidth(", msdfMsl, StringComparison.Ordinal);
+
+        var maskedMsl = Encoding.UTF8.GetString(
+            BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT.SelectVariant(GpuShaderFormats.Msl).LoadBytecode().Span);
+        Assert.Contains("MaskStackParams", maskedMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn0)]]", maskedMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn1)]]", maskedMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn2)]]", maskedMsl, StringComparison.Ordinal);
+
+        var roundedMsl = Encoding.UTF8.GetString(
+            BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT.SelectVariant(GpuShaderFormats.Msl).LoadBytecode().Span);
+        Assert.Contains("RoundedShapeParams", roundedMsl, StringComparison.Ordinal);
+        Assert.Contains("MaskStackParams", roundedMsl, StringComparison.Ordinal);
+        // Contiguous stage-input prefix (locn0 + locn1) is required for D3D12 DXIL VS->PS linkage.
+        Assert.Contains("[[user(locn0)]]", roundedMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn1)]]", roundedMsl, StringComparison.Ordinal);
+        Assert.DoesNotContain("[[user(locn2)]]", roundedMsl, StringComparison.Ordinal);
     }
 
     [Fact]

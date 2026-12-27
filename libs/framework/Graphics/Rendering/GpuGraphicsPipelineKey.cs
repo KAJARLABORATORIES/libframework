@@ -3,7 +3,7 @@ namespace kajarlabs.Framework.Graphics.Rendering;
 /// <summary>
 /// Immutable key identifying a cached graphics pipeline state configuration.
 /// </summary>
-internal sealed class GpuGraphicsPipelineKey : IEquatable<GpuGraphicsPipelineKey>
+internal readonly struct GpuGraphicsPipelineKey : IEquatable<GpuGraphicsPipelineKey>
 {
     public GpuGraphicsPipelineKey(
         GpuShaderDescriptor vertexShader,
@@ -46,21 +46,15 @@ internal sealed class GpuGraphicsPipelineKey : IEquatable<GpuGraphicsPipelineKey
 
     public GpuTextureFormat ColorTargetFormat { get; }
 
-    public static bool operator ==(GpuGraphicsPipelineKey? left, GpuGraphicsPipelineKey? right) => Equals(left, right);
+    public static bool operator ==(GpuGraphicsPipelineKey left, GpuGraphicsPipelineKey right) => left.Equals(right);
 
-    public static bool operator !=(GpuGraphicsPipelineKey? left, GpuGraphicsPipelineKey? right) => !Equals(left, right);
+    public static bool operator !=(GpuGraphicsPipelineKey left, GpuGraphicsPipelineKey right) => !left.Equals(right);
 
-    public bool Equals(GpuGraphicsPipelineKey? other)
+    public bool Equals(GpuGraphicsPipelineKey other)
     {
-        if (ReferenceEquals(this, other))
-            return true;
-
-        if (other is null)
-            return false;
-
         return ReferenceEquals(VertexShader, other.VertexShader)
             && ReferenceEquals(FragmentShader, other.FragmentShader)
-            && VertexLayout.Equals(other.VertexLayout)
+            && Equals(VertexLayout, other.VertexLayout)
             && Blending.Equals(other.Blending)
             && Topology == other.Topology
             && ColorTargetFormat == other.ColorTargetFormat;
