@@ -400,6 +400,14 @@ public sealed class MsdfFontAtlasTests
         {
         }
 
+        public void PushMasking(in MaskingParameters masking)
+        {
+        }
+
+        public void PopMasking()
+        {
+        }
+
         public void SetProjection(Matrix4x4? projection)
         {
         }
@@ -449,6 +457,22 @@ public sealed class MsdfFontAtlasTests
         }
 
         public void DrawMsdfQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color, in MsdfRenderParameters parameters)
+        {
+        }
+
+        public void DrawRoundedRect(RectangleF destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+        {
+        }
+
+        public void DrawRoundedRect(Quad destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+        {
+        }
+
+        public void DrawRoundedBorder(RectangleF destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+        {
+        }
+
+        public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
         {
         }
     }

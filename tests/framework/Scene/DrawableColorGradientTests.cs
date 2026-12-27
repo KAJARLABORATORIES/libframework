@@ -234,6 +234,14 @@ public sealed class DrawableColorGradientTests
         {
         }
 
+        public void PushMasking(in MaskingParameters masking)
+        {
+        }
+
+        public void PopMasking()
+        {
+        }
+
         public void SetProjection(Matrix4x4? projection)
         {
         }
@@ -265,6 +273,18 @@ public sealed class DrawableColorGradientTests
 
         public void DrawMsdfQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color, in MsdfRenderParameters parameters)
             => DrawCalls.Add(color);
+
+        public void DrawRoundedRect(RectangleF destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+            => DrawCalls.Add(fillColor);
+
+        public void DrawRoundedRect(Quad destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+            => DrawCalls.Add(fillColor);
+
+        public void DrawRoundedBorder(RectangleF destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+            => DrawCalls.Add(borderColor);
+
+        public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+            => DrawCalls.Add(borderColor);
 
         public void Dispose() => whitePixel.Dispose();
 
