@@ -13,6 +13,12 @@ internal static class BuiltInShaders
 
     public static readonly GpuShaderDescriptor MSDF_TEXT_2D_FRAGMENT = createMsdfText2DFragment();
 
+    public static readonly GpuShaderDescriptor SPRITE_2D_MASKED_FRAGMENT = createSprite2DMaskedFragment();
+
+    public static readonly GpuShaderDescriptor MSDF_TEXT_2D_MASKED_FRAGMENT = createMsdfText2DMaskedFragment();
+
+    public static readonly GpuShaderDescriptor ROUNDED_SHAPE_2D_FRAGMENT = createRoundedShape2DFragment();
+
     private static GpuShaderDescriptor createSprite2DVertex()
     {
         var assembly = typeof(BuiltInShaders).Assembly;
@@ -67,6 +73,63 @@ internal static class BuiltInShaders
                 new GpuShaderVariant(GpuShaderFormats.SpirV, "main", assembly, resource_prefix + "MsdfText2D.frag.spv"),
                 new GpuShaderVariant(GpuShaderFormats.Dxil, "main", assembly, resource_prefix + "MsdfText2D.frag.dxil"),
                 new GpuShaderVariant(GpuShaderFormats.Msl, "main0", assembly, resource_prefix + "MsdfText2D.frag.msl"),
+            ]);
+    }
+
+    private static GpuShaderDescriptor createSprite2DMaskedFragment()
+    {
+        var assembly = typeof(BuiltInShaders).Assembly;
+
+        return new GpuShaderDescriptor(
+            name: "Sprite2DMasked.frag",
+            stage: GpuShaderStage.Fragment,
+            numSamplers: 1,
+            numStorageTextures: 0,
+            numStorageBuffers: 0,
+            numUniformBuffers: 1,
+            variants:
+            [
+                new GpuShaderVariant(GpuShaderFormats.SpirV, "main", assembly, resource_prefix + "Sprite2DMasked.frag.spv"),
+                new GpuShaderVariant(GpuShaderFormats.Dxil, "main", assembly, resource_prefix + "Sprite2DMasked.frag.dxil"),
+                new GpuShaderVariant(GpuShaderFormats.Msl, "main0", assembly, resource_prefix + "Sprite2DMasked.frag.msl"),
+            ]);
+    }
+
+    private static GpuShaderDescriptor createMsdfText2DMaskedFragment()
+    {
+        var assembly = typeof(BuiltInShaders).Assembly;
+
+        return new GpuShaderDescriptor(
+            name: "MsdfText2DMasked.frag",
+            stage: GpuShaderStage.Fragment,
+            numSamplers: 1,
+            numStorageTextures: 0,
+            numStorageBuffers: 0,
+            numUniformBuffers: 2,
+            variants:
+            [
+                new GpuShaderVariant(GpuShaderFormats.SpirV, "main", assembly, resource_prefix + "MsdfText2DMasked.frag.spv"),
+                new GpuShaderVariant(GpuShaderFormats.Dxil, "main", assembly, resource_prefix + "MsdfText2DMasked.frag.dxil"),
+                new GpuShaderVariant(GpuShaderFormats.Msl, "main0", assembly, resource_prefix + "MsdfText2DMasked.frag.msl"),
+            ]);
+    }
+
+    private static GpuShaderDescriptor createRoundedShape2DFragment()
+    {
+        var assembly = typeof(BuiltInShaders).Assembly;
+
+        return new GpuShaderDescriptor(
+            name: "RoundedShape2D.frag",
+            stage: GpuShaderStage.Fragment,
+            numSamplers: 0,
+            numStorageTextures: 0,
+            numStorageBuffers: 0,
+            numUniformBuffers: 2,
+            variants:
+            [
+                new GpuShaderVariant(GpuShaderFormats.SpirV, "main", assembly, resource_prefix + "RoundedShape2D.frag.spv"),
+                new GpuShaderVariant(GpuShaderFormats.Dxil, "main", assembly, resource_prefix + "RoundedShape2D.frag.dxil"),
+                new GpuShaderVariant(GpuShaderFormats.Msl, "main0", assembly, resource_prefix + "RoundedShape2D.frag.msl"),
             ]);
     }
 }

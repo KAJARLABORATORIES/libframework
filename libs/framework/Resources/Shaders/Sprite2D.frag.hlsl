@@ -6,6 +6,7 @@ struct FragmentInput
     float4 Position : SV_Position;
     float2 TexCoord : TEXCOORD0;
     float4 Color : TEXCOORD1;
+    float2 WorldPos : TEXCOORD2;
 };
 
 float4 main(FragmentInput input) : SV_Target0

@@ -13,6 +13,7 @@ struct FragmentInput
     float4 Position : SV_Position;
     float2 TexCoord : TEXCOORD0;
     float4 Color : TEXCOORD1;
+    float2 WorldPos : TEXCOORD2;
 };
 
 float median(float r, float g, float b)
