@@ -19,6 +19,8 @@ internal static class BuiltInShaders
 
     public static readonly GpuShaderDescriptor ROUNDED_SHAPE_2D_FRAGMENT = createRoundedShape2DFragment();
 
+    public static readonly GpuShaderDescriptor EDGE_EFFECT_2D_FRAGMENT = createEdgeEffect2DFragment();
+
     private static GpuShaderDescriptor createSprite2DVertex()
     {
         var assembly = typeof(BuiltInShaders).Assembly;
@@ -130,6 +132,25 @@ internal static class BuiltInShaders
                 new GpuShaderVariant(GpuShaderFormats.SpirV, "main", assembly, resource_prefix + "RoundedShape2D.frag.spv"),
                 new GpuShaderVariant(GpuShaderFormats.Dxil, "main", assembly, resource_prefix + "RoundedShape2D.frag.dxil"),
                 new GpuShaderVariant(GpuShaderFormats.Msl, "main0", assembly, resource_prefix + "RoundedShape2D.frag.msl"),
+            ]);
+    }
+
+    private static GpuShaderDescriptor createEdgeEffect2DFragment()
+    {
+        var assembly = typeof(BuiltInShaders).Assembly;
+
+        return new GpuShaderDescriptor(
+            name: "EdgeEffect2D.frag",
+            stage: GpuShaderStage.Fragment,
+            numSamplers: 0,
+            numStorageTextures: 0,
+            numStorageBuffers: 0,
+            numUniformBuffers: 2,
+            variants:
+            [
+                new GpuShaderVariant(GpuShaderFormats.SpirV, "main", assembly, resource_prefix + "EdgeEffect2D.frag.spv"),
+                new GpuShaderVariant(GpuShaderFormats.Dxil, "main", assembly, resource_prefix + "EdgeEffect2D.frag.dxil"),
+                new GpuShaderVariant(GpuShaderFormats.Msl, "main0", assembly, resource_prefix + "EdgeEffect2D.frag.msl"),
             ]);
     }
 }

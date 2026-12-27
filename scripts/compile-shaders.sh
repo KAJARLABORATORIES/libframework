@@ -68,9 +68,10 @@ compile_one "MsdfText2D.frag" "fragment"
 compile_one "Sprite2DMasked.frag" "fragment"
 compile_one "MsdfText2DMasked.frag" "fragment"
 compile_one "RoundedShape2D.frag" "fragment"
+compile_one "EdgeEffect2D.frag" "fragment"
 
 if [[ "$check_only" == "true" ]]; then
-  for name in Sprite2D.vert Sprite2D.frag MsdfText2D.frag Sprite2DMasked.frag MsdfText2DMasked.frag RoundedShape2D.frag; do
+  for name in Sprite2D.vert Sprite2D.frag MsdfText2D.frag Sprite2DMasked.frag MsdfText2DMasked.frag RoundedShape2D.frag EdgeEffect2D.frag; do
     for ext in spv dxil msl; do
       file="$name.$ext"
       if [[ ! -f "$compiled_dir/$file" ]]; then
