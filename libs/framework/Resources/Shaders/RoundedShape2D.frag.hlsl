@@ -29,9 +29,8 @@ cbuffer MaskStackParams : register(b1, space3)
 struct FragmentInput
 {
     float4 Position : SV_Position;
-    float2 TexCoord : TEXCOORD0;
+    float2 WorldPos : TEXCOORD0;
     float4 Color : TEXCOORD1;
-    float2 WorldPos : TEXCOORD2;
 };
 
 float sdRoundedBox(float2 p, float2 halfSize, float4 radii)

@@ -354,10 +354,10 @@ internal sealed class GpuQuadBatcher : IDisposable
         var vertices = MemoryMarshal.Cast<byte, TexturedVertex2D>(vertexStagingBytes);
         var baseVertex = QueuedQuadCount * 4;
 
-        vertices[baseVertex + 0] = new TexturedVertex2D(destination.TopLeft, new Vector2(0f, 0f), color.TopLeft);
-        vertices[baseVertex + 1] = new TexturedVertex2D(destination.TopRight, new Vector2(1f, 0f), color.TopRight);
-        vertices[baseVertex + 2] = new TexturedVertex2D(destination.BottomRight, new Vector2(1f, 1f), color.BottomRight);
-        vertices[baseVertex + 3] = new TexturedVertex2D(destination.BottomLeft, new Vector2(0f, 1f), color.BottomLeft);
+        vertices[baseVertex + 0] = new TexturedVertex2D(destination.TopLeft, destination.TopLeft, color.TopLeft);
+        vertices[baseVertex + 1] = new TexturedVertex2D(destination.TopRight, destination.TopRight, color.TopRight);
+        vertices[baseVertex + 2] = new TexturedVertex2D(destination.BottomRight, destination.BottomRight, color.BottomRight);
+        vertices[baseVertex + 3] = new TexturedVertex2D(destination.BottomLeft, destination.BottomLeft, color.BottomLeft);
 
         QueuedQuadCount++;
     }

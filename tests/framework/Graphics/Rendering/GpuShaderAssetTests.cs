@@ -82,11 +82,18 @@ public sealed class GpuShaderAssetTests
         var maskedMsl = Encoding.UTF8.GetString(
             BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT.SelectVariant(GpuShaderFormats.Msl).LoadBytecode().Span);
         Assert.Contains("MaskStackParams", maskedMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn0)]]", maskedMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn1)]]", maskedMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn2)]]", maskedMsl, StringComparison.Ordinal);
 
         var roundedMsl = Encoding.UTF8.GetString(
             BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT.SelectVariant(GpuShaderFormats.Msl).LoadBytecode().Span);
         Assert.Contains("RoundedShapeParams", roundedMsl, StringComparison.Ordinal);
         Assert.Contains("MaskStackParams", roundedMsl, StringComparison.Ordinal);
+        // Contiguous stage-input prefix (locn0 + locn1) is required for D3D12 DXIL VS->PS linkage.
+        Assert.Contains("[[user(locn0)]]", roundedMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn1)]]", roundedMsl, StringComparison.Ordinal);
+        Assert.DoesNotContain("[[user(locn2)]]", roundedMsl, StringComparison.Ordinal);
     }
 
     [Fact]
