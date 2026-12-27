@@ -21,6 +21,15 @@ internal sealed class UiMenuSessionState
     public BindableBool GuardedActionEnabled { get; } = new(true);
 
     public Bindable<int> GuardedClickCount { get; } = new(0);
+
+    public BindableNumber<float> MasterVolume { get; } = new(0.8f)
+    {
+        MinValue = 0f,
+        MaxValue = 1f,
+        Precision = 0.05f,
+    };
+
+    public BindableBool EnableNotifications { get; } = new(true);
 }
 
 internal sealed partial class UiMenuGame : Game
@@ -523,6 +532,9 @@ internal sealed partial class SettingsScreen : Screen
 
     private TextBox nameBox = null!;
     private TextBox taglineBox = null!;
+    private SliderBar<float> volumeSlider = null!;
+    private ToggleSwitch guardedSwitch = null!;
+    private Checkbox notificationsCheckbox = null!;
     private SpriteText statusBanner = null!;
     private SpriteText imeFeedback = null!;
     private bool allowDiscardExit;
@@ -534,7 +546,7 @@ internal sealed partial class SettingsScreen : Screen
         {
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
-            Size = new Vector2(520f, 400f),
+            Size = new Vector2(520f, 510f),
             Masking = true,
             CornerRadius = 14f,
             BorderThickness = 1.5f,
@@ -611,6 +623,31 @@ internal sealed partial class SettingsScreen : Screen
         };
         taglineBox.Current.BindValueChanged(_ => resetExitWarning());
 
+        var volumeLabel = new SpriteText
+        {
+            Text = "Master Volume:",
+            Font = new FontUsage(size: 14f),
+            Color = Color4.FromRgba(0xC9D1D9FF),
+        };
+
+        volumeSlider = new SliderBar<float>
+        {
+            Size = new Vector2(420f, 28f),
+        };
+        volumeSlider.Current.BindTo(sessionState.MasterVolume);
+
+        guardedSwitch = new ToggleSwitch
+        {
+            LabelText = "Enable Guarded Button",
+        };
+        guardedSwitch.Current.BindTo(sessionState.GuardedActionEnabled);
+
+        notificationsCheckbox = new Checkbox
+        {
+            LabelText = "Enable status notifications",
+        };
+        notificationsCheckbox.Current.BindTo(sessionState.EnableNotifications);
+
         imeFeedback = new SpriteText
         {
             Text = "IME: idle",
@@ -666,7 +703,7 @@ internal sealed partial class SettingsScreen : Screen
         };
 
         actions.AddRange([saveButton, discardButton, backButton]);
-        flow.AddRange([title, nameLabel, nameBox, taglineLabel, taglineBox, imeFeedback, statusBanner, actions]);
+        flow.AddRange([title, nameLabel, nameBox, taglineLabel, taglineBox, volumeLabel, volumeSlider, guardedSwitch, notificationsCheckbox, imeFeedback, statusBanner, actions]);
         cardContent.Add(flow);
         card.Add(cardContent);
         Add(card);

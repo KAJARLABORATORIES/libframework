@@ -145,6 +145,42 @@ internal sealed class Phase11UiSmokeGame : Game
         Size = new Vector2(220f, 36f),
     };
 
+    private readonly SliderBar<float> floatSlider = new()
+    {
+        Position = new Vector2(10f, 168f),
+        Size = new Vector2(200f, 28f),
+        CurrentNumber = new BindableNumber<float>(0.5f)
+        {
+            MinValue = 0f,
+            MaxValue = 1f,
+            Precision = 0.1f,
+        },
+    };
+
+    private readonly SliderBar<int> intSlider = new()
+    {
+        Position = new Vector2(10f, 202f),
+        Size = new Vector2(200f, 28f),
+        CurrentNumber = new BindableNumber<int>(20)
+        {
+            MinValue = 0,
+            MaxValue = 100,
+            Precision = 10,
+        },
+    };
+
+    private readonly Checkbox smokeCheckbox = new()
+    {
+        Position = new Vector2(10f, 236f),
+        LabelText = "AOT Check",
+    };
+
+    private readonly ToggleSwitch smokeToggle = new()
+    {
+        Position = new Vector2(140f, 236f),
+        LabelText = "AOT Toggle",
+    };
+
     private readonly BindableBool buttonEnabled = new(true);
     private readonly Bindable<string> boundText = new(string.Empty);
     private int topClicks;
@@ -170,7 +206,7 @@ internal sealed class Phase11UiSmokeGame : Game
         topButton.FocusBorderThickness = 2f;
         flow.AddRange([topButton, new Box { Size = new Vector2(200f, 80f) }, bottomButton]);
         scroll.Add(flow);
-        mainScreen.AddRange([scroll, textBox]);
+        mainScreen.AddRange([scroll, textBox, floatSlider, intSlider, smokeCheckbox, smokeToggle]);
         Root.Add(stack);
         stack.Push(mainScreen);
         host.InjectWindowFocus(true);
@@ -273,6 +309,18 @@ internal sealed class Phase11UiSmokeGame : Game
 
                 if (!SpinWait.SpinUntil(() => host.Renderer.LastFrameQuadCount >= 1, TimeSpan.FromSeconds(5)))
                     throw new InvalidOperationException("Phase 11 UI DrawThread failed to render quads under NativeAOT.");
+
+                floatSlider.Value = 0.8f;
+                intSlider.Value = 70;
+                if (MathF.Abs(floatSlider.Value - 0.8f) > 0.01f
+                    || intSlider.Value != 70
+                    || !smokeCheckbox.Toggle()
+                    || !smokeCheckbox.Value
+                    || !smokeToggle.Toggle()
+                    || !smokeToggle.Value)
+                {
+                    throw new InvalidOperationException("SliderBar, Checkbox, or ToggleSwitch verification failed under NativeAOT.");
+                }
 
                 Verified = true;
                 break;
