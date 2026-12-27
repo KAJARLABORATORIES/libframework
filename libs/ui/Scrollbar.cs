@@ -23,6 +23,8 @@ public class Scrollbar : CompositeDrawable
     private float currentThumbLength;
     private float thumbDragAnchorOffset;
     private bool isThumbPointerDown;
+    private RoundedBox? defaultTrack;
+    private RoundedBox? defaultThumb;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Scrollbar"/> class.
@@ -34,6 +36,7 @@ public class Scrollbar : CompositeDrawable
             throw new ArgumentOutOfRangeException(nameof(direction), direction, "Unsupported scrollbar direction.");
 
         Direction = direction;
+        CornerRadius = float.MaxValue;
         applyDirectionLayout();
     }
 
@@ -221,13 +224,22 @@ public class Scrollbar : CompositeDrawable
         base.Load();
 
         Track = CreateTrack();
+
+        if (!ReferenceEquals(Track, defaultTrack))
+            defaultTrack = null;
+
         Track.Depth = 1f;
         AddInternal(Track);
 
         Thumb = CreateThumb();
+
+        if (!ReferenceEquals(Thumb, defaultThumb))
+            defaultThumb = null;
+
         Thumb.Depth = 0f;
         AddInternal(Thumb);
 
+        syncDefaultChrome();
         lastTrackLength = -1f;
         updateThumbLayout();
         UpdateVisualState();
@@ -251,17 +263,57 @@ public class Scrollbar : CompositeDrawable
     /// Creates the background track drawable for this scrollbar.
     /// </summary>
     protected virtual Drawable CreateTrack()
-        => new Box
+    {
+        var track = new RoundedBox
         {
             RelativeSizeAxes = Axes.Both,
             Size = Vector2.One,
+            CornerRadius = CornerRadius,
+            Smoothness = MaskingSmoothness,
         };
+
+        defaultTrack = track;
+        return track;
+    }
 
     /// <summary>
     /// Creates the proportional thumb drawable for this scrollbar.
     /// </summary>
     protected virtual Drawable CreateThumb()
-        => new Box();
+    {
+        var thumb = new RoundedBox
+        {
+            CornerRadius = CornerRadius,
+            Smoothness = MaskingSmoothness,
+        };
+
+        defaultThumb = thumb;
+        return thumb;
+    }
+
+    /// <inheritdoc />
+    protected override void OnInvalidate(Invalidation invalidation, InvalidationSource source)
+    {
+        base.OnInvalidate(invalidation, source);
+
+        if (source == InvalidationSource.Self && (invalidation & Invalidation.DrawNode) != Invalidation.None)
+            syncDefaultChrome();
+    }
+
+    private void syncDefaultChrome()
+    {
+        if (defaultTrack is not null)
+        {
+            defaultTrack.CornerRadius = CornerRadius;
+            defaultTrack.Smoothness = MaskingSmoothness;
+        }
+
+        if (defaultThumb is not null)
+        {
+            defaultThumb.CornerRadius = CornerRadius;
+            defaultThumb.Smoothness = MaskingSmoothness;
+        }
+    }
 
     /// <summary>
     /// Updates visual styling of <see cref="Track"/> and <see cref="Thumb"/> in response to hover or drag state changes.
