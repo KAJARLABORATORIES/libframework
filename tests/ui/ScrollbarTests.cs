@@ -40,6 +40,61 @@ public sealed class ScrollbarTests
         Assert.Equal(0L, game.SteadyStateAllocatedBytes);
     }
 
+    [Fact]
+    public void ScrollbarUsesRoundedBoxTrackAndThumbWithPillDefaultAndDynamicCornerRadius()
+    {
+        using var host = new HeadlessGameHost();
+        using var game = new RoundedScrollbarStyleGame();
+        host.RunFrames(game, 4);
+
+        Assert.True(game.Verified);
+    }
+
+    private sealed class RoundedScrollbarStyleGame : Game
+    {
+        private readonly ScrollContainer scroll = new()
+        {
+            Size = new Vector2(200f, 100f),
+        };
+
+        private int frame;
+
+        public bool Verified { get; private set; }
+
+        protected override void Load()
+        {
+            scroll.Add(new Box { Size = new Vector2(200f, 300f) });
+            Root.Add(scroll);
+        }
+
+        protected override void Update()
+        {
+            frame++;
+
+            if (frame == 2)
+            {
+                var bar = Assert.IsType<Scrollbar>(scroll.Scrollbar);
+                Assert.Equal(new CornerRadius(float.MaxValue), bar.CornerRadius);
+
+                var track = Assert.IsType<RoundedBox>(bar.Track);
+                var thumb = Assert.IsType<RoundedBox>(bar.Thumb);
+                Assert.Equal(new CornerRadius(float.MaxValue), track.CornerRadius);
+                Assert.Equal(new CornerRadius(float.MaxValue), thumb.CornerRadius);
+
+                // Customizing CornerRadius (including square 0 or asymmetric) updates default track & thumb.
+                bar.CornerRadius = CornerRadius.ZERO;
+                Assert.Equal(CornerRadius.ZERO, track.CornerRadius);
+                Assert.Equal(CornerRadius.ZERO, thumb.CornerRadius);
+
+                var custom = new CornerRadius(4f, 2f, 4f, 2f);
+                bar.CornerRadius = custom;
+                Assert.Equal(custom, track.CornerRadius);
+                Assert.Equal(custom, thumb.CornerRadius);
+                Verified = true;
+            }
+        }
+    }
+
     private sealed class VisibilityAndSizingGame : Game
     {
         private readonly ScrollContainer scroll = new()

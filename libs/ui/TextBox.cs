@@ -19,6 +19,7 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
 {
     private const float default_width = 240f;
     private const float default_height = 36f;
+    private const float default_corner_radius = 6f;
     private const float default_caret_width = 2f;
     private const float default_border_thickness = 1.5f;
     private const float default_ime_underline_thickness = 2f;
@@ -30,6 +31,7 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
     private readonly Action<bool> onCurrentDisabledChangedAction;
     private readonly Container textViewport;
     private readonly Container textContent;
+    private Container? defaultBorder;
 
     [Resolved(CanBeNull = true)]
     private IClipboard? resolvedClipboard;
@@ -86,6 +88,11 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
 
         textViewport.Add(textContent);
         AddInternal(textViewport);
+
+        Masking = true;
+        CornerRadius = default_corner_radius;
+        BorderThickness = default_border_thickness;
+        syncDefaultBorderAndViewport();
     }
 
     /// <summary>
@@ -372,7 +379,7 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
     /// <summary>
     /// Gets or sets the border color when unfocused.
     /// </summary>
-    public new Color4 BorderColor
+    public Color4 BorderUnfocusedColor
     {
         get => field;
         set
@@ -661,11 +668,16 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
 
         Border = CreateBorder();
 
+        if (!ReferenceEquals(Border, defaultBorder))
+            defaultBorder = null;
+
         if (Border is not null)
         {
             Border.Depth = 0f;
             AddInternal(Border);
         }
+
+        syncDefaultBorderAndViewport();
 
         SelectionHighlight = CreateSelectionHighlight();
         SelectionHighlight.Depth = 3f;
@@ -755,38 +767,20 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
     /// Creates the optional border outline drawable for this text box, or <see langword="null"/> to omit it.
     /// </summary>
     protected virtual Drawable? CreateBorder()
-        => new Container
+    {
+        var border = new Container
         {
             RelativeSizeAxes = Axes.Both,
             Size = Vector2.One,
-            Children =
-            [
-                new Box
-                {
-                    RelativeSizeAxes = Axes.X,
-                    Size = new Vector2(1f, default_border_thickness),
-                },
-                new Box
-                {
-                    Anchor = Anchor.BottomLeft,
-                    Origin = Anchor.BottomLeft,
-                    RelativeSizeAxes = Axes.X,
-                    Size = new Vector2(1f, default_border_thickness),
-                },
-                new Box
-                {
-                    RelativeSizeAxes = Axes.Y,
-                    Size = new Vector2(default_border_thickness, 1f),
-                },
-                new Box
-                {
-                    Anchor = Anchor.TopRight,
-                    Origin = Anchor.TopRight,
-                    RelativeSizeAxes = Axes.Y,
-                    Size = new Vector2(default_border_thickness, 1f),
-                },
-            ],
+            CornerRadius = CornerRadius,
+            BorderThickness = BorderThickness,
+            BorderColor = Color4.WHITE,
+            MaskingSmoothness = MaskingSmoothness,
         };
+
+        defaultBorder = border;
+        return border;
+    }
 
     /// <summary>
     /// Creates the <see cref="SpriteText"/> used to render the text and active IME composition.
@@ -849,7 +843,7 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
                 ? BackgroundFocusedColor
                 : BackgroundColor;
 
-        Border?.Color = HasFocus ? BorderFocusedColor : BorderColor;
+        Border?.Color = HasFocus ? BorderFocusedColor : BorderUnfocusedColor;
         TextLabel?.Color = TextColor;
         PlaceholderLabel?.Color = PlaceholderColor;
         Caret?.Color = CaretColor;
@@ -869,8 +863,27 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
     {
         base.OnInvalidate(invalidation, source);
 
+        if (source == InvalidationSource.Self && (invalidation & Invalidation.DrawNode) != Invalidation.None)
+            syncDefaultBorderAndViewport();
+
         if ((invalidation & (Invalidation.Geometry | Invalidation.Layout | Invalidation.DrawInfo)) != Invalidation.None)
             markVisualLayoutDirty();
+    }
+
+    private void syncDefaultBorderAndViewport()
+    {
+        if (textViewport is not null)
+        {
+            textViewport.CornerRadius = CornerRadius;
+            textViewport.MaskingSmoothness = MaskingSmoothness;
+        }
+
+        if (defaultBorder is not null)
+        {
+            defaultBorder.CornerRadius = CornerRadius;
+            defaultBorder.BorderThickness = BorderThickness;
+            defaultBorder.MaskingSmoothness = MaskingSmoothness;
+        }
     }
 
     /// <inheritdoc />

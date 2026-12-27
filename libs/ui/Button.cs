@@ -13,9 +13,11 @@ public class Button : ClickableContainer
 {
     private const float default_width = 140f;
     private const float default_height = 36f;
-    private const float focus_border_thickness = 2f;
+    private const float default_corner_radius = 6f;
+    private const float default_focus_border_thickness = 2f;
 
     private readonly Container content;
+    private Container? defaultFocusIndicator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Button"/> class.
@@ -23,6 +25,8 @@ public class Button : ClickableContainer
     public Button()
     {
         Size = new Vector2(default_width, default_height);
+        Masking = true;
+        CornerRadius = default_corner_radius;
         content = new Container
         {
             RelativeSizeAxes = Axes.Both,
@@ -148,6 +152,26 @@ public class Button : ClickableContainer
     } = Color4.FromRgba(0x88C0D0FF);
 
     /// <summary>
+    /// Gets or sets the focus border thickness in local units for the default focus indicator.
+    /// Defaults to <c>2</c>.
+    /// </summary>
+    public float FocusBorderThickness
+    {
+        get => field;
+        set
+        {
+            if (!float.IsFinite(value) || value < 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "FocusBorderThickness must be finite and non-negative.");
+
+            if (field.Equals(value))
+                return;
+
+            field = value;
+            syncDefaultFocusIndicator();
+        }
+    } = default_focus_border_thickness;
+
+    /// <summary>
     /// Gets or sets the label color while <see cref="ClickableContainer.Enabled"/> is <see langword="true"/>.
     /// </summary>
     public Color4 TextColor
@@ -214,12 +238,16 @@ public class Button : ClickableContainer
 
         FocusIndicator = CreateFocusIndicator();
 
+        if (!ReferenceEquals(FocusIndicator, defaultFocusIndicator))
+            defaultFocusIndicator = null;
+
         if (FocusIndicator is not null)
         {
             FocusIndicator.Depth = -1f;
             AddInternal(FocusIndicator);
         }
 
+        syncDefaultFocusIndicator();
         UpdateVisualState();
     }
 
@@ -248,38 +276,28 @@ public class Button : ClickableContainer
     /// or <see langword="null"/> to omit a focus indicator.
     /// </summary>
     protected virtual Drawable? CreateFocusIndicator()
-        => new Container
+    {
+        var indicator = new Container
         {
             RelativeSizeAxes = Axes.Both,
             Size = Vector2.One,
-            Children =
-            [
-                new Box
-                {
-                    RelativeSizeAxes = Axes.X,
-                    Size = new Vector2(1f, focus_border_thickness),
-                },
-                new Box
-                {
-                    Anchor = Anchor.BottomLeft,
-                    Origin = Anchor.BottomLeft,
-                    RelativeSizeAxes = Axes.X,
-                    Size = new Vector2(1f, focus_border_thickness),
-                },
-                new Box
-                {
-                    RelativeSizeAxes = Axes.Y,
-                    Size = new Vector2(focus_border_thickness, 1f),
-                },
-                new Box
-                {
-                    Anchor = Anchor.TopRight,
-                    Origin = Anchor.TopRight,
-                    RelativeSizeAxes = Axes.Y,
-                    Size = new Vector2(focus_border_thickness, 1f),
-                },
-            ],
+            CornerRadius = CornerRadius,
+            BorderThickness = FocusBorderThickness,
+            BorderColor = Color4.WHITE,
         };
+
+        defaultFocusIndicator = indicator;
+        return indicator;
+    }
+
+    /// <inheritdoc />
+    protected override void OnInvalidate(Invalidation invalidation, InvalidationSource source)
+    {
+        base.OnInvalidate(invalidation, source);
+
+        if (source == InvalidationSource.Self && (invalidation & Invalidation.DrawNode) != Invalidation.None)
+            syncDefaultFocusIndicator();
+    }
 
     /// <inheritdoc />
     protected override void UpdateVisualState()
@@ -301,5 +319,15 @@ public class Button : ClickableContainer
             FocusIndicator.Color = FocusColor;
             FocusIndicator.Alpha = HasFocus && enabled ? 1f : 0f;
         }
+    }
+
+    private void syncDefaultFocusIndicator()
+    {
+        if (defaultFocusIndicator is null)
+            return;
+
+        defaultFocusIndicator.CornerRadius = CornerRadius;
+        defaultFocusIndicator.BorderThickness = FocusBorderThickness;
+        defaultFocusIndicator.MaskingSmoothness = MaskingSmoothness;
     }
 }

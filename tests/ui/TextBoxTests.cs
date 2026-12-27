@@ -63,6 +63,61 @@ public sealed class TextBoxTests
         Assert.Equal(0L, game.SteadyStateAllocatedBytes);
     }
 
+    [Fact]
+    public void TextBoxUsesNativeRoundedBorderAndSyncsCornerRadiusThicknessAndUnfocusedColor()
+    {
+        using var host = new HeadlessGameHost();
+        using var game = new RoundedTextBoxStyleGame();
+        host.RunFrames(game, 4);
+
+        Assert.True(game.Verified);
+    }
+
+    private sealed class RoundedTextBoxStyleGame : Game
+    {
+        private readonly TextBox box = new()
+        {
+            Size = new Vector2(220f, 38f),
+            PlaceholderText = "Search...",
+        };
+
+        private int frame;
+
+        public bool Verified { get; private set; }
+
+        protected override void Load() => Root.Add(box);
+
+        protected override void Update()
+        {
+            frame++;
+
+            if (frame == 1)
+            {
+                Assert.True(box.Masking);
+                Assert.Equal(new CornerRadius(6f), box.CornerRadius);
+                Assert.Equal(1.5f, box.BorderThickness);
+
+                var border = Assert.IsType<Container>(box.Border);
+                Assert.Empty(border.Children);
+                Assert.Equal(box.CornerRadius, border.CornerRadius);
+                Assert.Equal(1.5f, border.BorderThickness);
+                Assert.Equal(ColorInfo.SingleColor(Color4.WHITE), border.BorderColor);
+                Assert.Equal(ColorInfo.SingleColor(box.BorderUnfocusedColor), border.Color);
+
+                // Updating CornerRadius, BorderThickness, and BorderUnfocusedColor propagates cleanly.
+                var customRadius = new CornerRadius(12f, 12f, 4f, 4f);
+                box.CornerRadius = customRadius;
+                box.BorderThickness = 2.5f;
+                box.BorderUnfocusedColor = Color4.GRAY;
+
+                Assert.Equal(customRadius, border.CornerRadius);
+                Assert.Equal(2.5f, border.BorderThickness);
+                Assert.Equal(ColorInfo.SingleColor(Color4.GRAY), border.Color);
+                Verified = true;
+            }
+        }
+    }
+
     private sealed class UnicodeAndNavigationGame : Game
     {
         private readonly HeadlessGameHost host;

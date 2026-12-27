@@ -80,6 +80,8 @@ internal sealed class Phase11TrackingTextBox : TextBox
 internal sealed class Phase11SmokeButton : Button
 {
     public Drawable? InspectBackground => Background;
+
+    public Drawable? InspectFocusIndicator => FocusIndicator;
 }
 
 internal sealed class Phase11SmokeScrollbar : Scrollbar
@@ -90,6 +92,8 @@ internal sealed class Phase11SmokeScrollbar : Scrollbar
     }
 
     public Drawable? InspectTrack => Track;
+
+    public Drawable? InspectThumb => Thumb;
 }
 
 internal sealed class Phase11SmokeScrollContainer : ScrollContainer
@@ -160,6 +164,10 @@ internal sealed class Phase11UiSmokeGame : Game
 
     protected override void Load()
     {
+        textBox.BorderUnfocusedColor = Color4.FromRgba(0x30363DFF);
+        textBox.CornerRadius = 8f;
+        textBox.BorderThickness = 2f;
+        topButton.FocusBorderThickness = 2f;
         flow.AddRange([topButton, new Box { Size = new Vector2(200f, 80f) }, bottomButton]);
         scroll.Add(flow);
         mainScreen.AddRange([scroll, textBox]);
@@ -177,11 +185,17 @@ internal sealed class Phase11UiSmokeGame : Game
             case 2:
                 if (topButton.InspectBackground is null
                     || topButton.InspectBackground.DrawSize != topButton.DrawSize
+                    || topButton.InspectFocusIndicator is not Container focusBorder
+                    || focusBorder.Children.Count != 0
+                    || focusBorder.CornerRadius != topButton.CornerRadius
                     || scroll.InspectScrollbar is null
-                    || scroll.InspectScrollbar.InspectTrack is null
-                    || scroll.InspectScrollbar.InspectTrack.DrawSize != scroll.InspectScrollbar.DrawSize)
+                    || scroll.InspectScrollbar.InspectTrack is not RoundedBox trackBox
+                    || scroll.InspectScrollbar.InspectThumb is not RoundedBox
+                    || trackBox.DrawSize != scroll.InspectScrollbar.DrawSize
+                    || textBox.CornerRadius != new CornerRadius(8f)
+                    || !textBox.BorderThickness.Equals(2f))
                 {
-                    throw new InvalidOperationException("Button or Scrollbar relative chrome sizing check failed under NativeAOT.");
+                    throw new InvalidOperationException("Button, TextBox, or Scrollbar native rounded chrome check failed under NativeAOT.");
                 }
 
                 // Offscreen bottomButton click must be blocked by ScrollContainer Masking.
