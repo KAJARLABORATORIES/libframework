@@ -646,57 +646,47 @@ public class Drawable : IDisposable
         {
             if (!validCaches.HasFlag(CacheFlags.DrawColorInfo))
             {
-                if (Parent is null)
-                {
-                    inheritedGradientFromParent = false;
-                    field = Scene.DrawColorInfo.WHITE.Multiply(Color, Alpha);
-                }
-                else
-                {
-                    var parentColor = Parent.DrawColorInfo;
-
-                    if (parentColor.HasSingleColor)
-                    {
-                        inheritedGradientFromParent = false;
-                        field = parentColor.Multiply(Color, Alpha);
-                    }
-                    else
-                    {
-                        inheritedGradientFromParent = true;
-                        var parentSize = Parent.DrawSize;
-
-                        if (parentSize.X <= 0f || parentSize.Y <= 0f)
-                        {
-                            field = parentColor.Multiply(Color, Alpha);
-                        }
-                        else
-                        {
-                            var invParentSize = new Vector2(1f / parentSize.X, 1f / parentSize.Y);
-                            var localTransform = LocalTransform;
-                            var childSize = DrawSize;
-
-                            var topLeft = Vector2.Transform(Vector2.Zero, localTransform) * invParentSize;
-                            var topRight = Vector2.Transform(new Vector2(childSize.X, 0f), localTransform) * invParentSize;
-                            var bottomRight = Vector2.Transform(childSize, localTransform) * invParentSize;
-                            var bottomLeft = Vector2.Transform(new Vector2(0f, childSize.Y), localTransform) * invParentSize;
-
-                            var sampledParent = new ColorInfo(
-                                parentColor.Color.Interpolate(topLeft),
-                                parentColor.Color.Interpolate(topRight),
-                                parentColor.Color.Interpolate(bottomRight),
-                                parentColor.Color.Interpolate(bottomLeft));
-
-                            field = new DrawColorInfo(sampledParent * Color.MultiplyAlpha(Alpha));
-                        }
-                    }
-                }
-
+                inheritedGradientFromParent = Parent is not null && !Parent.DrawColorInfo.HasSingleColor;
+                field = new DrawColorInfo(ComputeInheritedColor(Color));
                 validCaches |= CacheFlags.DrawColorInfo;
             }
 
             return field;
         }
     } = Scene.DrawColorInfo.WHITE;
+
+    internal ColorInfo ComputeInheritedColor(ColorInfo localColor)
+    {
+        if (Parent is null)
+            return localColor.MultiplyAlpha(Alpha);
+
+        var parentColor = Parent.DrawColorInfo;
+
+        if (parentColor.HasSingleColor)
+            return parentColor.Color * localColor.MultiplyAlpha(Alpha);
+
+        var parentSize = Parent.DrawSize;
+
+        if (parentSize.X <= 0f || parentSize.Y <= 0f)
+            return parentColor.Color * localColor.MultiplyAlpha(Alpha);
+
+        var invParentSize = new Vector2(1f / parentSize.X, 1f / parentSize.Y);
+        var localTransform = LocalTransform;
+        var childSize = DrawSize;
+
+        var topLeft = Vector2.Transform(Vector2.Zero, localTransform) * invParentSize;
+        var topRight = Vector2.Transform(new Vector2(childSize.X, 0f), localTransform) * invParentSize;
+        var bottomRight = Vector2.Transform(childSize, localTransform) * invParentSize;
+        var bottomLeft = Vector2.Transform(new Vector2(0f, childSize.Y), localTransform) * invParentSize;
+
+        var sampledParent = new ColorInfo(
+            parentColor.Color.Interpolate(topLeft),
+            parentColor.Color.Interpolate(topRight),
+            parentColor.Color.Interpolate(bottomRight),
+            parentColor.Color.Interpolate(bottomLeft));
+
+        return sampledParent * localColor.MultiplyAlpha(Alpha);
+    }
 
     /// <summary>
     /// Gets a value indicating whether this drawable can acquire keyboard input focus.

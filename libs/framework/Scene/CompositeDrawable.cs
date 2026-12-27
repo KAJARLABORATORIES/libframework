@@ -67,7 +67,8 @@ public class CompositeDrawable : Drawable
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether child rendering should be clipped to this composite's screen-space bounds.
+    /// Gets or sets a value indicating whether child rendering should be clipped to this composite's bounds
+    /// (including <see cref="CornerRadius"/> and any rotation or shear).
     /// </summary>
     public bool Masking
     {
@@ -81,6 +82,82 @@ public class CompositeDrawable : Drawable
             Invalidate(Invalidation.DrawNode);
         }
     }
+
+    /// <summary>
+    /// Gets or sets the per-corner rounding radii applied to <see cref="Masking"/> clipping and native borders.
+    /// Radii exceeding available dimensions are proportionally clamped without overlapping arcs.
+    /// </summary>
+    public CornerRadius CornerRadius
+    {
+        get => field;
+        set
+        {
+            value.ValidateNonNegativeFinite(nameof(value));
+
+            if (field == value)
+                return;
+
+            field = value;
+            Invalidate(Invalidation.DrawNode);
+        }
+    } = CornerRadius.ZERO;
+
+    /// <summary>
+    /// Gets or sets the interior native border thickness in local units.
+    /// Renders automatically when positive and <see cref="BorderColor"/> has non-zero alpha, even if <see cref="Masking"/> is <see langword="false"/>.
+    /// </summary>
+    public float BorderThickness
+    {
+        get => field;
+        set
+        {
+            if (!float.IsFinite(value) || value < 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "BorderThickness must be finite and non-negative.");
+
+            if (field.Equals(value))
+                return;
+
+            field = value;
+            Invalidate(Invalidation.DrawNode);
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the native border tint color (solid or per-corner gradient), multiplied by inherited <see cref="Drawable.DrawColorInfo"/>.
+    /// Defaults to <see cref="Color4.TRANSPARENT"/>.
+    /// </summary>
+    public ColorInfo BorderColor
+    {
+        get => field;
+        set
+        {
+            if (field == value)
+                return;
+
+            field = value;
+            Invalidate(Invalidation.DrawNode);
+        }
+    } = Color4.TRANSPARENT;
+
+    /// <summary>
+    /// Gets or sets the screen-space anti-aliasing feather width in pixels for rounded masking and borders.
+    /// Defaults to <c>1</c>; set to <c>0</c> for hard clipping edges.
+    /// </summary>
+    public float MaskingSmoothness
+    {
+        get => field;
+        set
+        {
+            if (!float.IsFinite(value) || value < 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "MaskingSmoothness must be finite and non-negative.");
+
+            if (field.Equals(value))
+                return;
+
+            field = value;
+            Invalidate(Invalidation.DrawNode);
+        }
+    } = 1f;
 
     /// <summary>
     /// Copies the current internal children of this composite into <paramref name="destination"/> in depth order.
@@ -135,6 +212,21 @@ public class CompositeDrawable : Drawable
             EnsureChildrenSorted();
             return childrenVersion;
         }
+    }
+
+    /// <inheritdoc />
+    public override bool ReceivePositionalInputAt(Vector2 screenSpacePosition)
+    {
+        if (!TryToLocalSpace(screenSpacePosition, out var localPosition))
+            return false;
+
+        if (!DrawRectangle.Contains(localPosition))
+            return false;
+
+        if (Masking && CornerRadius.HasRounding)
+            return CornerRadius.ContainsLocal(localPosition, DrawSize);
+
+        return true;
     }
 
     /// <inheritdoc />

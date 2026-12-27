@@ -372,7 +372,7 @@ public partial class TextBox : CompositeDrawable, IHasCurrentValue<string>
     /// <summary>
     /// Gets or sets the border color when unfocused.
     /// </summary>
-    public Color4 BorderColor
+    public new Color4 BorderColor
     {
         get => field;
         set
