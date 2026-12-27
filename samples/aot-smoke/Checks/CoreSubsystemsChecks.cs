@@ -227,11 +227,12 @@ internal static class CoreSubsystemsChecks
                 || RuntimeHelpers.IsReferenceOrContainsReferences<CornerRadius>()
                 || RuntimeHelpers.IsReferenceOrContainsReferences<MaskingParameters>()
                 || RuntimeHelpers.IsReferenceOrContainsReferences<RoundedRectParameters>()
+                || RuntimeHelpers.IsReferenceOrContainsReferences<EdgeEffectParameters>()
                 || roundedGame.OutsideCornerAccepted
                 || !roundedGame.InsideCenterAccepted
-                || roundedHost.Renderer.LastFrameQuadCount < 2)
+                || roundedHost.Renderer.LastFrameQuadCount < 4)
             {
-                throw new InvalidOperationException("CornerRadius, SDF masking, and RoundedBox check failed under NativeAOT.");
+                throw new InvalidOperationException("CornerRadius, SDF masking, RoundedBox, and EdgeEffect check failed under NativeAOT.");
             }
         }
 
@@ -492,6 +493,14 @@ internal sealed class RoundedMaskingSmokeGame : Game
             BorderThickness = 2f,
             BorderColor = ColorInfo.HorizontalGradient(Color4.CYAN, Color4.MAGENTA),
             MaskingSmoothness = 1f,
+            EdgeEffect = new EdgeEffectParameters
+            {
+                Type = EdgeEffectType.Shadow,
+                Color = Color4.BLACK.WithAlpha(0.5f),
+                Radius = 12f,
+                Offset = new Vector2(0f, 4f),
+                Hollow = true,
+            },
             Child = new RoundedBox
             {
                 RelativeSizeAxes = Axes.Both,
@@ -503,7 +512,20 @@ internal sealed class RoundedMaskingSmokeGame : Game
             },
         };
 
-        Root.Add(roundedContainer);
+        var glowContainer = new Container
+        {
+            Position = new Vector2(140f, 0f),
+            Size = new Vector2(80f, 40f),
+            CornerRadius = 10f,
+            EdgeEffect = new EdgeEffectParameters
+            {
+                Type = EdgeEffectType.Glow,
+                Color = Color4.CYAN.WithAlpha(0.6f),
+                Radius = 16f,
+            },
+        };
+
+        Root.AddRange([roundedContainer, glowContainer]);
     }
 
     protected override void Update()

@@ -305,6 +305,24 @@ public sealed class RoundedMaskingAndBorderTests
             Events.Add("RoundedBorder");
         }
 
+        public void DrawEdgeEffect(
+            RectangleF destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+            => DrawEdgeEffect(Quad.FromRectangle(destination), matrixInverse, size, cornerRadius, in parameters, smoothness);
+
+        public void DrawEdgeEffect(
+            Quad destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+            => Events.Add("EdgeEffect");
+
         public void Dispose() => whitePixel.Dispose();
 
         private void recordQuad()

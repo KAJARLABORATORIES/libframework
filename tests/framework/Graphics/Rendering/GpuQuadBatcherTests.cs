@@ -688,8 +688,17 @@ public sealed class GpuQuadBatcherTests
         var uvs = new RectangleF(0f, 0f, 1f, 1f);
 
         // Warm up JIT and pipeline cache.
+        var shadowEffect = new EdgeEffectParameters
+        {
+            Type = EdgeEffectType.Shadow,
+            Color = Color4.BLACK.WithAlpha(0.5f),
+            Radius = 12f,
+            Offset = new Vector2(0f, 4f),
+            Hollow = true,
+        };
         renderer.BeginFrame();
         renderer.PushMasking(in mask);
+        renderer.DrawEdgeEffect(quad, Matrix3x2.Identity, new Vector2(100f, 40f), new CornerRadius(8f), in shadowEffect);
         renderer.DrawMsdfQuad(atlas, quad, uvs, Color4.WHITE, in msdf);
         renderer.DrawRoundedRect(quad, in fill, in shape);
         renderer.PopMasking();
@@ -698,6 +707,7 @@ public sealed class GpuQuadBatcherTests
         renderer.BeginFrame();
         var before = GC.GetAllocatedBytesForCurrentThread();
         renderer.PushMasking(in mask);
+        renderer.DrawEdgeEffect(quad, Matrix3x2.Identity, new Vector2(100f, 40f), new CornerRadius(8f), in shadowEffect);
         for (var i = 0; i < 32; i++)
             renderer.DrawMsdfQuad(atlas, quad, uvs, Color4.WHITE, in msdf);
         renderer.DrawRoundedRect(quad, in fill, in shape);
@@ -706,8 +716,43 @@ public sealed class GpuQuadBatcherTests
         renderer.EndFrame();
 
         Assert.Equal(0, allocated);
-        Assert.Equal(2, renderer.LastFrameDrawCallCount);
-        Assert.Equal(33, renderer.LastFrameQuadCount);
+        Assert.Equal(3, renderer.LastFrameDrawCallCount);
+        Assert.Equal(34, renderer.LastFrameQuadCount);
+    }
+
+    [Fact]
+    public void DrawEdgeEffectPushesUniformWithoutSamplerAndSkipsDisabledEffects()
+    {
+        var backend = new BatcherRecordingBackend();
+        using var renderer = new SdlGpuRenderer(backend, NullLogger.Instance);
+        renderer.Initialize(new nint(0x2000));
+
+        var shadow = new EdgeEffectParameters
+        {
+            Type = EdgeEffectType.Shadow,
+            Color = Color4.BLACK.WithAlpha(0.5f),
+            Radius = 16f,
+            Offset = new Vector2(2f, 5f),
+            Hollow = true,
+        };
+        var disabled = EdgeEffectParameters.NONE;
+
+        renderer.BeginFrame();
+        renderer.DrawEdgeEffect(new RectangleF(-16f, -16f, 132f, 72f), Matrix3x2.Identity, new Vector2(100f, 40f), new CornerRadius(12f), in disabled);
+        renderer.DrawEdgeEffect(new RectangleF(-16f, -16f, 132f, 72f), Matrix3x2.Identity, new Vector2(100f, 40f), new CornerRadius(12f), in shadow);
+        renderer.EndFrame();
+
+        Assert.Equal(1, renderer.LastFrameDrawCallCount);
+        Assert.Equal(1, renderer.LastFrameQuadCount);
+        Assert.Equal(0, backend.BindFragmentSamplerCount);
+        Assert.Equal(2, backend.RawFragmentUniformPushes.Count);
+        Assert.Equal(0u, backend.RawFragmentUniformPushes[0].SlotIndex);
+        Assert.Equal(1u, backend.RawFragmentUniformPushes[1].SlotIndex);
+
+        var edgeUniform = MemoryMarshal.Read<GpuEdgeEffectUniform>(backend.RawFragmentUniformPushes[0].Bytes);
+        Assert.Equal(new Vector4(12f, 12f, 12f, 12f), edgeUniform.EffectRadii);
+        Assert.Equal(new Vector4(2f, 5f, 16f, 1f), edgeUniform.OffsetAndParams);
+        Assert.Equal(new Vector4(1f, 0f, 0f, 0f), edgeUniform.Flags);
     }
 
     private sealed class NoOpGpuBackend : StubGpuBackend;
