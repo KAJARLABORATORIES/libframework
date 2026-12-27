@@ -14,8 +14,11 @@ public class CompositeDrawNode : DrawNode
 {
     private MaskingParameters analyticalMask;
     private RoundedRectParameters borderParameters;
+    private EdgeEffectParameters effectiveEdgeEffect;
     private ColorInfo effectiveBorderColor;
     private Quad borderQuad;
+    private Matrix3x2 edgeEffectMatrixInverse;
+    private Vector2 edgeEffectSize;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompositeDrawNode"/> class bound to <paramref name="source"/>.
@@ -61,6 +64,16 @@ public class CompositeDrawNode : DrawNode
     public float MaskingSmoothness { get; protected set; } = 1f;
 
     /// <summary>
+    /// Gets the snapshotted edge effect parameters captured during <see cref="ApplyState"/>.
+    /// </summary>
+    public EdgeEffectParameters EdgeEffect { get; protected set; } = EdgeEffectParameters.NONE;
+
+    /// <summary>
+    /// Gets a value indicating whether this composite renders an analytical edge effect pass.
+    /// </summary>
+    public bool HasVisibleEdgeEffect { get; protected set; }
+
+    /// <summary>
     /// Gets a value indicating whether this composite pushes an analytical SDF mask in addition to hardware scissor clipping.
     /// </summary>
     public bool UsesAnalyticalMask { get; protected set; }
@@ -94,6 +107,10 @@ public class CompositeDrawNode : DrawNode
 
     internal ColorInfo EffectiveBorderColor => effectiveBorderColor;
 
+    internal EdgeEffectParameters EffectiveEdgeEffect => effectiveEdgeEffect;
+
+    internal Quad EdgeEffectQuad { get; private set; }
+
     internal void UpdateScissorState(bool masking, RectangleI? effectiveScissor, RectangleI? previousScissor)
     {
         Masking = masking;
@@ -111,9 +128,60 @@ public class CompositeDrawNode : DrawNode
         BorderThickness = composite.BorderThickness;
         BorderColor = composite.BorderColor;
         MaskingSmoothness = composite.MaskingSmoothness;
+        EdgeEffect = composite.EdgeEffect;
 
         var drawSize = composite.DrawSize;
         var hasValidGeometry = DrawInfo.IsInvertible && drawSize.X > 0f && drawSize.Y > 0f;
+
+        if (hasValidGeometry && EdgeEffect.IsVisible)
+        {
+            var tint = DrawColorInfo.Color.AverageColor;
+            var modulatedColor = new Color4(
+                EdgeEffect.Color.R * tint.R,
+                EdgeEffect.Color.G * tint.G,
+                EdgeEffect.Color.B * tint.B,
+                EdgeEffect.Color.A * tint.A);
+
+            effectiveEdgeEffect = EdgeEffect with { Color = modulatedColor };
+            HasVisibleEdgeEffect = effectiveEdgeEffect.IsVisible;
+        }
+        else
+        {
+            effectiveEdgeEffect = EdgeEffectParameters.NONE;
+            HasVisibleEdgeEffect = false;
+        }
+
+        if (HasVisibleEdgeEffect)
+        {
+            var padX = 0f;
+            var padY = 0f;
+
+            if (MaskingSmoothness > 0f)
+            {
+                var inv = DrawInfo.MatrixInverse;
+                var padPixels = MaskingSmoothness + 1f;
+                padX = new Vector2(inv.M11, inv.M12).Length() * padPixels;
+                padY = new Vector2(inv.M21, inv.M22).Length() * padPixels;
+            }
+
+            var offset = effectiveEdgeEffect.Offset;
+            var radius = effectiveEdgeEffect.Radius;
+            var expandedRect = new RectangleF(
+                offset.X - radius - padX,
+                offset.Y - radius - padY,
+                drawSize.X + ((radius + padX) * 2f),
+                drawSize.Y + ((radius + padY) * 2f));
+
+            EdgeEffectQuad = new Quad(expandedRect) * DrawInfo.Matrix;
+            edgeEffectMatrixInverse = DrawInfo.MatrixInverse;
+            edgeEffectSize = drawSize;
+        }
+        else
+        {
+            EdgeEffectQuad = default;
+            edgeEffectMatrixInverse = default;
+            edgeEffectSize = default;
+        }
 
         effectiveBorderColor = BorderColor * DrawColorInfo.Color;
         var hasVisibleBorderAlpha = effectiveBorderColor.TopLeft.A > 0f
@@ -167,6 +235,21 @@ public class CompositeDrawNode : DrawNode
     public override void Draw(IRenderer renderer)
     {
         ArgumentNullException.ThrowIfNull(renderer);
+
+        if (HasVisibleEdgeEffect)
+        {
+            renderer.SetBlending(
+                effectiveEdgeEffect.Type == EdgeEffectType.Glow
+                    ? BlendingParameters.ADDITIVE
+                    : BlendingParameters.ALPHA);
+            renderer.DrawEdgeEffect(
+                EdgeEffectQuad,
+                edgeEffectMatrixInverse,
+                edgeEffectSize,
+                CornerRadius,
+                in effectiveEdgeEffect,
+                MaskingSmoothness);
+        }
 
         if (WritableChildren.Count > 0)
         {
