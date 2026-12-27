@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using kajarlabs.Framework.Graphics.Rendering.Vertices;
 
@@ -235,10 +236,58 @@ internal enum QuadShaderMode : byte
 {
     Sprite2D = 0,
     MsdfText2D = 1,
+    RoundedShape2D = 2,
 }
 
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct GpuMsdfFragmentUniform(
     Vector2 UnitRange,
     float DistanceBias,
+    float Reserved);
+
+[StructLayout(LayoutKind.Sequential)]
+internal readonly record struct GpuMaskEntry(
+    Vector4 Row0,
+    Vector4 Row1,
+    Vector4 Radii,
+    Vector4 Params);
+
+[InlineArray(GpuMaskStackUniform.MAX_MASKS)]
+internal struct GpuMaskEntryArray
+{
+    private GpuMaskEntry element0;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct GpuMaskStackUniform
+{
+    public const int MAX_MASKS = 8;
+
+    public Vector4 MaskMeta;
+    public GpuMaskEntryArray Masks;
+
+    public static GpuMaskStackUniform Create(ReadOnlySpan<MaskingParameters> stack)
+    {
+        var uniform = default(GpuMaskStackUniform);
+        var count = Math.Min(stack.Length, MAX_MASKS);
+        var startIndex = stack.Length - count;
+
+        uniform.MaskMeta = new Vector4(count, 0f, 0f, 0f);
+
+        for (var i = 0; i < count; i++)
+            uniform.Masks[i] = stack[startIndex + i].ToGpuEntry();
+
+        return uniform;
+    }
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal readonly record struct GpuRoundedShapeUniform(
+    Vector4 Row0,
+    Vector4 Row1,
+    Vector4 Radii,
+    Vector4 BorderColor,
+    float BorderThickness,
+    float Smoothness,
+    float Mode,
     float Reserved);

@@ -5,6 +5,7 @@ namespace kajarlabs.Framework.Graphics.Rendering;
 
 internal sealed class NullRenderer : IHostRenderer
 {
+    private const int max_mask_stack_depth = 32;
     private static readonly RectangleF full_texture_coords = new(0f, 0f, 1f, 1f);
     private readonly Lock stateLock = new();
     private readonly NullTexture whitePixel = new(1, 1, allowUserDispose: false);
@@ -18,6 +19,8 @@ internal sealed class NullRenderer : IHostRenderer
     private ITexture? currentTexture;
     private QuadShaderMode currentShaderMode;
     private MsdfRenderParameters currentMsdfParameters;
+    private GpuRoundedShapeUniform currentRoundedShapeUniform;
+    private int maskStackDepth;
     private BlendingParameters currentBlending = BlendingParameters.ALPHA;
     private TextureSamplerParameters currentSampler = TextureSamplerParameters.LINEAR_CLAMP;
     private RectangleI? currentScissor;
@@ -87,6 +90,8 @@ internal sealed class NullRenderer : IHostRenderer
             currentTexture = null;
             currentShaderMode = QuadShaderMode.Sprite2D;
             currentMsdfParameters = default;
+            currentRoundedShapeUniform = default;
+            maskStackDepth = 0;
             queuedQuadCount = 0;
             frameDrawCallCount = 0;
             frameQuadCount = 0;
@@ -135,6 +140,32 @@ internal sealed class NullRenderer : IHostRenderer
 
             flushNullBatchLocked();
             currentScissor = scissor;
+        }
+    }
+
+    public void PushMasking(in MaskingParameters masking)
+    {
+        masking.Validate(nameof(masking));
+
+        lock (stateLock)
+        {
+            if (maskStackDepth >= max_mask_stack_depth)
+                throw new InvalidOperationException($"Maximum analytical masking stack depth ({max_mask_stack_depth}) exceeded.");
+
+            flushNullBatchLocked();
+            maskStackDepth++;
+        }
+    }
+
+    public void PopMasking()
+    {
+        lock (stateLock)
+        {
+            if (maskStackDepth == 0)
+                throw new InvalidOperationException("Cannot pop masking state when the masking stack is empty.");
+
+            flushNullBatchLocked();
+            maskStackDepth--;
         }
     }
 
@@ -218,6 +249,51 @@ internal sealed class NullRenderer : IHostRenderer
         queueQuad(texture, QuadShaderMode.MsdfText2D, in parameters);
     }
 
+    public void DrawRoundedRect(RectangleF destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+        => DrawRoundedRect(Quad.FromRectangle(destination), in fillColor, in parameters);
+
+    public void DrawRoundedRect(Quad destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+    {
+        parameters.Validate(nameof(parameters));
+        var shapeUniform = parameters.ToFragmentUniform(borderOnly: false);
+        queueRoundedShape(in shapeUniform);
+    }
+
+    public void DrawRoundedBorder(RectangleF destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+        => DrawRoundedBorder(Quad.FromRectangle(destination), in borderColor, in parameters);
+
+    public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+    {
+        parameters.Validate(nameof(parameters));
+        var shapeUniform = parameters.ToFragmentUniform(borderOnly: true);
+        queueRoundedShape(in shapeUniform);
+    }
+
+    private void queueRoundedShape(in GpuRoundedShapeUniform shapeUniform)
+    {
+        lock (stateLock)
+        {
+            var effectiveScissor = currentScissor is { } scissor
+                ? RectangleI.Intersect(scissor, Viewport.Bounds)
+                : Viewport.Bounds;
+
+            if (effectiveScissor.IsEmpty)
+                return;
+
+            if (queuedQuadCount > 0
+                && (currentShaderMode != QuadShaderMode.RoundedShape2D
+                    || currentRoundedShapeUniform != shapeUniform))
+            {
+                flushNullBatchLocked();
+            }
+
+            currentTexture = null;
+            currentShaderMode = QuadShaderMode.RoundedShape2D;
+            currentRoundedShapeUniform = shapeUniform;
+            queuedQuadCount++;
+        }
+    }
+
     private void queueQuad(ITexture texture, QuadShaderMode shaderMode, in MsdfRenderParameters msdfParameters)
     {
         ArgumentNullException.ThrowIfNull(texture);
@@ -264,6 +340,7 @@ internal sealed class NullRenderer : IHostRenderer
             lock (stateLock)
             {
                 queuedQuadCount = 0;
+                maskStackDepth = 0;
                 Volatile.Write(ref lastFrameDrawCallCount, 0);
                 Volatile.Write(ref lastFrameQuadCount, 0);
             }
@@ -274,6 +351,7 @@ internal sealed class NullRenderer : IHostRenderer
         lock (stateLock)
         {
             flushNullBatchLocked();
+            maskStackDepth = 0;
             Volatile.Write(ref lastFrameDrawCallCount, frameDrawCallCount);
             Volatile.Write(ref lastFrameQuadCount, frameQuadCount);
         }

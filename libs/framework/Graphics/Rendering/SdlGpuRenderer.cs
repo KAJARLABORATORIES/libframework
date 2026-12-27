@@ -172,6 +172,12 @@ internal sealed class SdlGpuRenderer : IHostRenderer
     public void SetScissor(RectangleI? scissor)
         => Volatile.Read(ref quadBatcher)?.SetScissor(scissor);
 
+    public void PushMasking(in MaskingParameters masking)
+        => Volatile.Read(ref quadBatcher)?.PushMasking(in masking);
+
+    public void PopMasking()
+        => Volatile.Read(ref quadBatcher)?.PopMasking();
+
     public void SetProjection(Matrix4x4? projection)
         => Volatile.Read(ref quadBatcher)?.SetProjection(projection);
 
@@ -249,6 +255,28 @@ internal sealed class SdlGpuRenderer : IHostRenderer
             ?? throw new InvalidOperationException("Renderer quad batcher is not initialized.");
 
         batcher.DrawMsdfQuad(texture, destination, textureCoords, in color, in parameters);
+    }
+
+    public void DrawRoundedRect(RectangleF destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+        => DrawRoundedRect(Quad.FromRectangle(destination), in fillColor, in parameters);
+
+    public void DrawRoundedRect(Quad destination, in ColorInfo fillColor, in RoundedRectParameters parameters)
+    {
+        var batcher = Volatile.Read(ref quadBatcher)
+            ?? throw new InvalidOperationException("Renderer quad batcher is not initialized.");
+
+        batcher.DrawRoundedRect(destination, in fillColor, in parameters);
+    }
+
+    public void DrawRoundedBorder(RectangleF destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+        => DrawRoundedBorder(Quad.FromRectangle(destination), in borderColor, in parameters);
+
+    public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
+    {
+        var batcher = Volatile.Read(ref quadBatcher)
+            ?? throw new InvalidOperationException("Renderer quad batcher is not initialized.");
+
+        batcher.DrawRoundedBorder(destination, in borderColor, in parameters);
     }
 
     public void EndFrame(bool faulted = false)

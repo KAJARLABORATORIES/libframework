@@ -59,6 +59,16 @@ public interface IRenderer
     void SetScissor(RectangleI? scissor);
 
     /// <summary>
+    /// Pushes an analytical SDF masking entry onto the renderer's active masking stack for subsequent draw calls.
+    /// </summary>
+    void PushMasking(in MaskingParameters masking);
+
+    /// <summary>
+    /// Pops the most recently pushed analytical SDF masking entry from the renderer's active masking stack.
+    /// </summary>
+    void PopMasking();
+
+    /// <summary>
     /// Sets the active orthographic or custom vertex projection matrix, or <see langword="null"/>
     /// to restore the default projection matching <see cref="Viewport"/>.
     /// </summary>
@@ -150,4 +160,26 @@ public interface IRenderer
         RectangleF textureCoords,
         in ColorInfo color,
         in MsdfRenderParameters parameters);
+
+    /// <summary>
+    /// Queues an analytically anti-aliased rounded rectangle (with optional solid border) covering <paramref name="destination"/>.
+    /// </summary>
+    void DrawRoundedRect(RectangleF destination, in ColorInfo fillColor, in RoundedRectParameters parameters);
+
+    /// <summary>
+    /// Queues an analytically anti-aliased rounded rectangle (with optional solid border) covering transformed <paramref name="destination"/>.
+    /// </summary>
+    void DrawRoundedRect(Quad destination, in ColorInfo fillColor, in RoundedRectParameters parameters);
+
+    /// <summary>
+    /// Queues an analytically anti-aliased rounded border tinted with per-corner <paramref name="borderColor"/>
+    /// covering <paramref name="destination"/>.
+    /// </summary>
+    void DrawRoundedBorder(RectangleF destination, in ColorInfo borderColor, in RoundedRectParameters parameters);
+
+    /// <summary>
+    /// Queues an analytically anti-aliased rounded border tinted with per-corner <paramref name="borderColor"/>
+    /// covering transformed <paramref name="destination"/>.
+    /// </summary>
+    void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters);
 }
