@@ -38,6 +38,7 @@ internal sealed class GpuQuadBatcher : IDisposable
     private nint currentTextureHandle;
     private Color4 pendingClearColor = Color4.BLACK;
     private GpuRoundedShapeUniform currentRoundedShapeUniform;
+    private GpuEdgeEffectUniform currentEdgeEffectUniform;
     private bool hasIssuedRenderPassInFrame;
     private int frameDrawCallCount;
     private int frameQuadCount;
@@ -144,6 +145,7 @@ internal sealed class GpuQuadBatcher : IDisposable
         CurrentShaderMode = QuadShaderMode.Sprite2D;
         CurrentMsdfParameters = default;
         currentRoundedShapeUniform = default;
+        currentEdgeEffectUniform = default;
         MaskStackDepth = 0;
         pendingClearColor = Color4.BLACK;
         hasIssuedRenderPassInFrame = false;
@@ -330,6 +332,72 @@ internal sealed class GpuQuadBatcher : IDisposable
         queueRoundedShapeQuad(destination, in borderColor, in shapeUniform);
     }
 
+    public void DrawEdgeEffect(
+        RectangleF destination,
+        Matrix3x2 matrixInverse,
+        Vector2 size,
+        CornerRadius cornerRadius,
+        in EdgeEffectParameters parameters,
+        float smoothness = 1f)
+        => DrawEdgeEffect(Quad.FromRectangle(destination), matrixInverse, size, cornerRadius, in parameters, smoothness);
+
+    public void DrawEdgeEffect(
+        Quad destination,
+        Matrix3x2 matrixInverse,
+        Vector2 size,
+        CornerRadius cornerRadius,
+        in EdgeEffectParameters parameters,
+        float smoothness = 1f)
+    {
+        parameters.Validate(nameof(parameters));
+
+        if (!float.IsFinite(size.X) || !float.IsFinite(size.Y) || size.X < 0f || size.Y < 0f)
+            throw new ArgumentOutOfRangeException(nameof(size), size, "Edge effect size components must be finite and non-negative.");
+
+        cornerRadius.ValidateNonNegativeFinite(nameof(cornerRadius));
+
+        if (!float.IsFinite(smoothness) || smoothness < 0f)
+            throw new ArgumentOutOfRangeException(nameof(smoothness), smoothness, "Smoothness must be finite and non-negative.");
+
+        if (!parameters.IsVisible || size.X <= 0f || size.Y <= 0f)
+            return;
+
+        var uniform = parameters.ToFragmentUniform(matrixInverse, size, cornerRadius, smoothness);
+        queueEdgeEffectQuad(destination, parameters.Color, in uniform);
+    }
+
+    private void queueEdgeEffectQuad(
+        Quad destination,
+        Color4 color,
+        in GpuEdgeEffectUniform edgeEffectUniform)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+
+        if (!hasActiveFrame || EffectiveScissor.IsEmpty)
+            return;
+
+        if (QueuedQuadCount > 0
+            && (CurrentShaderMode != QuadShaderMode.EdgeEffect2D
+                || currentEdgeEffectUniform != edgeEffectUniform
+                || QueuedQuadCount >= MaxQuadsPerBatch))
+        {
+            flushQueuedQuads();
+        }
+
+        CurrentShaderMode = QuadShaderMode.EdgeEffect2D;
+        currentEdgeEffectUniform = edgeEffectUniform;
+
+        var vertices = MemoryMarshal.Cast<byte, TexturedVertex2D>(vertexStagingBytes);
+        var baseVertex = QueuedQuadCount * 4;
+
+        vertices[baseVertex + 0] = new TexturedVertex2D(destination.TopLeft, destination.TopLeft, color);
+        vertices[baseVertex + 1] = new TexturedVertex2D(destination.TopRight, destination.TopRight, color);
+        vertices[baseVertex + 2] = new TexturedVertex2D(destination.BottomRight, destination.BottomRight, color);
+        vertices[baseVertex + 3] = new TexturedVertex2D(destination.BottomLeft, destination.BottomLeft, color);
+
+        QueuedQuadCount++;
+    }
+
     private void queueRoundedShapeQuad(
         Quad destination,
         in ColorInfo color,
@@ -458,9 +526,9 @@ internal sealed class GpuQuadBatcher : IDisposable
 
     private void flushQueuedQuads()
     {
-        var isRoundedShape = CurrentShaderMode == QuadShaderMode.RoundedShape2D;
+        var usesTexture = CurrentShaderMode is QuadShaderMode.Sprite2D or QuadShaderMode.MsdfText2D;
 
-        if (!hasActiveFrame || QueuedQuadCount == 0 || (!isRoundedShape && currentTextureHandle == nint.Zero))
+        if (!hasActiveFrame || QueuedQuadCount == 0 || (usesTexture && currentTextureHandle == nint.Zero))
             return;
 
         var quadCount = QueuedQuadCount;
@@ -502,6 +570,7 @@ internal sealed class GpuQuadBatcher : IDisposable
         {
             QuadShaderMode.MsdfText2D => hasMask ? BuiltInShaders.MSDF_TEXT_2D_MASKED_FRAGMENT : BuiltInShaders.MSDF_TEXT_2D_FRAGMENT,
             QuadShaderMode.RoundedShape2D => BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT,
+            QuadShaderMode.EdgeEffect2D => BuiltInShaders.EDGE_EFFECT_2D_FRAGMENT,
             _ => hasMask ? BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT : BuiltInShaders.SPRITE_2D_FRAGMENT,
         };
 
@@ -532,6 +601,12 @@ internal sealed class GpuQuadBatcher : IDisposable
         else if (CurrentShaderMode == QuadShaderMode.RoundedShape2D)
         {
             pushFragmentUniform(activeFrame.CommandBuffer, 0, in currentRoundedShapeUniform);
+            var maskUniform = GpuMaskStackUniform.Create(maskStack.AsSpan(0, MaskStackDepth));
+            pushFragmentUniform(activeFrame.CommandBuffer, 1, in maskUniform);
+        }
+        else if (CurrentShaderMode == QuadShaderMode.EdgeEffect2D)
+        {
+            pushFragmentUniform(activeFrame.CommandBuffer, 0, in currentEdgeEffectUniform);
             var maskUniform = GpuMaskStackUniform.Create(maskStack.AsSpan(0, MaskStackDepth));
             pushFragmentUniform(activeFrame.CommandBuffer, 1, in maskUniform);
         }

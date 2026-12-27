@@ -279,6 +279,29 @@ internal sealed class SdlGpuRenderer : IHostRenderer
         batcher.DrawRoundedBorder(destination, in borderColor, in parameters);
     }
 
+    public void DrawEdgeEffect(
+        RectangleF destination,
+        Matrix3x2 matrixInverse,
+        Vector2 size,
+        CornerRadius cornerRadius,
+        in EdgeEffectParameters parameters,
+        float smoothness = 1f)
+        => DrawEdgeEffect(Quad.FromRectangle(destination), matrixInverse, size, cornerRadius, in parameters, smoothness);
+
+    public void DrawEdgeEffect(
+        Quad destination,
+        Matrix3x2 matrixInverse,
+        Vector2 size,
+        CornerRadius cornerRadius,
+        in EdgeEffectParameters parameters,
+        float smoothness = 1f)
+    {
+        var batcher = Volatile.Read(ref quadBatcher)
+            ?? throw new InvalidOperationException("Renderer quad batcher is not initialized.");
+
+        batcher.DrawEdgeEffect(destination, matrixInverse, size, cornerRadius, in parameters, smoothness);
+    }
+
     public void EndFrame(bool faulted = false)
     {
         if (!hasActiveFrame)
