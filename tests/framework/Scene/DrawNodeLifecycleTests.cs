@@ -205,8 +205,14 @@ public sealed class DrawNodeLifecycleTests
         public void DrawQuad(ITexture texture, RectangleF destination, Color4 color)
             => DrawQuad(texture, Quad.FromRectangle(destination), color);
 
+        public void DrawQuad(ITexture texture, RectangleF destination, in ColorInfo color)
+            => DrawQuad(texture, Quad.FromRectangle(destination), in color);
+
         public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color)
             => DrawQuad(texture, Quad.FromRectangle(destination), color);
+
+        public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color)
+            => DrawQuad(texture, Quad.FromRectangle(destination), in color);
 
         public void DrawQuad(ITexture texture, Quad destination, Color4 color)
         {
@@ -214,8 +220,14 @@ public sealed class DrawNodeLifecycleTests
             Operations.Add($"DrawQuad:({aabb.Left:0}, {aabb.Top:0}, {aabb.Right:0}, {aabb.Bottom:0})");
         }
 
+        public void DrawQuad(ITexture texture, Quad destination, in ColorInfo color)
+            => DrawQuad(texture, destination, color.TopLeft);
+
         public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color)
             => DrawQuad(texture, destination, color);
+
+        public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color)
+            => DrawQuad(texture, destination, in color);
 
         public void DrawMsdfQuad(
             ITexture texture,
@@ -227,11 +239,27 @@ public sealed class DrawNodeLifecycleTests
 
         public void DrawMsdfQuad(
             ITexture texture,
+            RectangleF destination,
+            RectangleF textureCoords,
+            in ColorInfo color,
+            in MsdfRenderParameters parameters)
+            => DrawMsdfQuad(texture, Quad.FromRectangle(destination), textureCoords, in color, in parameters);
+
+        public void DrawMsdfQuad(
+            ITexture texture,
             Quad destination,
             RectangleF textureCoords,
             Color4 color,
             in MsdfRenderParameters parameters)
             => DrawQuad(texture, destination, color);
+
+        public void DrawMsdfQuad(
+            ITexture texture,
+            Quad destination,
+            RectangleF textureCoords,
+            in ColorInfo color,
+            in MsdfRenderParameters parameters)
+            => DrawQuad(texture, destination, in color);
 
         private sealed class StubTexture : ITexture
         {

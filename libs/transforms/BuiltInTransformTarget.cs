@@ -113,7 +113,7 @@ internal static class BuiltInTransformHelper
                 return TransformValue.FromSingle(target.Alpha);
 
             case BuiltInTransformTarget.Color:
-                return TransformValue.FromColor4(target.Color);
+                return TransformValue.FromColor4(target.Color.TopLeft);
 
             case BuiltInTransformTarget.Position:
                 return TransformValue.FromVector2(target.Position);

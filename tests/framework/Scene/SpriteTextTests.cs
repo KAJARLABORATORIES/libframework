@@ -466,19 +466,37 @@ public sealed class SpriteTextTests
         public void DrawQuad(ITexture texture, RectangleF destination, Color4 color)
             => DrawCalls.Add(new RecordedDrawCall(texture, new Quad(destination), new RectangleF(0f, 0f, 1f, 1f), color, IsMsdf: false));
 
+        public void DrawQuad(ITexture texture, RectangleF destination, in ColorInfo color)
+            => DrawCalls.Add(new RecordedDrawCall(texture, new Quad(destination), new RectangleF(0f, 0f, 1f, 1f), color, IsMsdf: false));
+
         public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color)
+            => DrawCalls.Add(new RecordedDrawCall(texture, new Quad(destination), textureCoords, color, IsMsdf: false));
+
+        public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color)
             => DrawCalls.Add(new RecordedDrawCall(texture, new Quad(destination), textureCoords, color, IsMsdf: false));
 
         public void DrawQuad(ITexture texture, Quad destination, Color4 color)
             => DrawCalls.Add(new RecordedDrawCall(texture, destination, new RectangleF(0f, 0f, 1f, 1f), color, IsMsdf: false));
 
+        public void DrawQuad(ITexture texture, Quad destination, in ColorInfo color)
+            => DrawCalls.Add(new RecordedDrawCall(texture, destination, new RectangleF(0f, 0f, 1f, 1f), color, IsMsdf: false));
+
         public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color)
+            => DrawCalls.Add(new RecordedDrawCall(texture, destination, textureCoords, color, IsMsdf: false));
+
+        public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color)
             => DrawCalls.Add(new RecordedDrawCall(texture, destination, textureCoords, color, IsMsdf: false));
 
         public void DrawMsdfQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color, in MsdfRenderParameters parameters)
             => DrawCalls.Add(new RecordedDrawCall(texture, new Quad(destination), textureCoords, color, IsMsdf: true));
 
+        public void DrawMsdfQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color, in MsdfRenderParameters parameters)
+            => DrawCalls.Add(new RecordedDrawCall(texture, new Quad(destination), textureCoords, color, IsMsdf: true));
+
         public void DrawMsdfQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color, in MsdfRenderParameters parameters)
+            => DrawCalls.Add(new RecordedDrawCall(texture, destination, textureCoords, color, IsMsdf: true));
+
+        public void DrawMsdfQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color, in MsdfRenderParameters parameters)
             => DrawCalls.Add(new RecordedDrawCall(texture, destination, textureCoords, color, IsMsdf: true));
 
         public void Dispose() => whitePixel.Dispose();
@@ -513,6 +531,6 @@ public sealed class SpriteTextTests
         ITexture Texture,
         Quad Destination,
         RectangleF TextureCoords,
-        Color4 Color,
+        ColorInfo Color,
         bool IsMsdf);
 }

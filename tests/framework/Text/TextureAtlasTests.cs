@@ -398,7 +398,15 @@ public sealed class TextureAtlasTests
         {
         }
 
+        public void DrawQuad(ITexture texture, RectangleF destination, in ColorInfo color)
+        {
+        }
+
         public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color)
+        {
+        }
+
+        public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color)
         {
         }
 
@@ -406,7 +414,15 @@ public sealed class TextureAtlasTests
         {
         }
 
+        public void DrawQuad(ITexture texture, Quad destination, in ColorInfo color)
+        {
+        }
+
         public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color)
+        {
+        }
+
+        public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color)
         {
         }
 
@@ -414,7 +430,15 @@ public sealed class TextureAtlasTests
         {
         }
 
+        public void DrawMsdfQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color, in MsdfRenderParameters parameters)
+        {
+        }
+
         public void DrawMsdfQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color, in MsdfRenderParameters parameters)
+        {
+        }
+
+        public void DrawMsdfQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color, in MsdfRenderParameters parameters)
         {
         }
     }
@@ -516,7 +540,15 @@ public sealed class TextureAtlasTests
         {
         }
 
+        public void DrawQuad(ITexture texture, RectangleF destination, in ColorInfo color)
+        {
+        }
+
         public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color)
+        {
+        }
+
+        public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color)
         {
         }
 
@@ -524,7 +556,15 @@ public sealed class TextureAtlasTests
         {
         }
 
+        public void DrawQuad(ITexture texture, Quad destination, in ColorInfo color)
+        {
+        }
+
         public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color)
+        {
+        }
+
+        public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color)
         {
         }
 
@@ -532,7 +572,15 @@ public sealed class TextureAtlasTests
         {
         }
 
+        public void DrawMsdfQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color, in MsdfRenderParameters parameters)
+        {
+        }
+
         public void DrawMsdfQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color, in MsdfRenderParameters parameters)
+        {
+        }
+
+        public void DrawMsdfQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color, in MsdfRenderParameters parameters)
         {
         }
 

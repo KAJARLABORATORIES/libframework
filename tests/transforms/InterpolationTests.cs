@@ -32,6 +32,14 @@ public sealed class InterpolationTests
         Assert.Equal(0.6f, color.B, precision: 6);
         Assert.Equal(0.4f, color.A, precision: 6);
 
+        var colorInfoStart = ColorInfo.HorizontalGradient(Color4.BLACK, Color4.RED);
+        var colorInfoEnd = ColorInfo.VerticalGradient(Color4.WHITE, Color4.BLUE);
+        var colorInfoMid = Interpolation.Lerp(in colorInfoStart, in colorInfoEnd, 0.5);
+        Assert.Equal(new Color4(0.5f, 0.5f, 0.5f, 1f), colorInfoMid.TopLeft);
+        Assert.Equal(new Color4(1f, 0.5f, 0.5f, 1f), colorInfoMid.TopRight);
+        Assert.Equal(new Color4(0.5f, 0f, 0.5f, 1f), colorInfoMid.BottomRight);
+        Assert.Equal(new Color4(0f, 0f, 0.5f, 1f), colorInfoMid.BottomLeft);
+
         var margin = Interpolation.Lerp(new MarginPadding(0f, 10f, 20f, 30f), new MarginPadding(40f, 50f, 60f, 70f), 0.5);
         Assert.Equal(new MarginPadding(20f, 30f, 40f, 50f), margin);
 
@@ -68,6 +76,11 @@ public sealed class InterpolationTests
         Assert.Equal(Color4.BLACK, Interpolation.ValueAt(99.0, Color4.BLACK, Color4.WHITE, 100.0, 100.0));
         Assert.Equal(Color4.WHITE, Interpolation.ValueAt(100.0, Color4.BLACK, Color4.WHITE, 100.0, 100.0));
 
+        var gradA = ColorInfo.HorizontalGradient(Color4.RED, Color4.BLUE);
+        var gradB = ColorInfo.VerticalGradient(Color4.GREEN, Color4.YELLOW);
+        Assert.Equal(gradA, Interpolation.ValueAt(99.0, in gradA, in gradB, 100.0, 100.0));
+        Assert.Equal(gradB, Interpolation.ValueAt(100.0, in gradA, in gradB, 100.0, 100.0));
+
         Assert.Equal(MarginPadding.ZERO, Interpolation.ValueAt(99.0, MarginPadding.ZERO, new MarginPadding(8f), 100.0, 100.0));
         Assert.Equal(new MarginPadding(8f), Interpolation.ValueAt(100.0, MarginPadding.ZERO, new MarginPadding(8f), 100.0, 100.0));
 
@@ -91,6 +104,9 @@ public sealed class InterpolationTests
         var custom = new HalfStepEasing();
         Assert.Equal(new Vector2(50f, 100f), Interpolation.ValueAt(time, Vector2.Zero, new Vector2(100f, 200f), start_time, end_time, custom));
         Assert.Equal(new Color4(0.5f, 0.5f, 0.5f, 1f), Interpolation.ValueAt(time, Color4.BLACK, Color4.WHITE, start_time, end_time, custom));
+        var gradStart = ColorInfo.HorizontalGradient(Color4.BLACK, Color4.WHITE);
+        var gradEnd = ColorInfo.HorizontalGradient(Color4.WHITE, Color4.BLACK);
+        Assert.Equal(ColorInfo.SingleColor(new Color4(0.5f, 0.5f, 0.5f, 1f)), Interpolation.ValueAt(time, in gradStart, in gradEnd, start_time, end_time, custom));
         Assert.Equal(new MarginPadding(5f, 10f, 15f, 20f), Interpolation.ValueAt(time, MarginPadding.ZERO, new MarginPadding(10f, 20f, 30f, 40f), start_time, end_time, custom));
         Assert.Equal(new RectangleF(5f, 10f, 50f, 100f), Interpolation.ValueAt(time, RectangleF.EMPTY, new RectangleF(10f, 20f, 100f, 200f), start_time, end_time, custom));
 
@@ -111,6 +127,9 @@ public sealed class InterpolationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Interpolation.ValueAt(0.0, 0, 1, 10.0, 5.0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Interpolation.ValueAt(0.0, Vector2.Zero, Vector2.One, 10.0, 5.0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Interpolation.ValueAt(0.0, Color4.BLACK, Color4.WHITE, 10.0, 5.0));
+        var gradInvalidA = ColorInfo.HorizontalGradient(Color4.BLACK, Color4.WHITE);
+        var gradInvalidB = ColorInfo.VerticalGradient(Color4.RED, Color4.BLUE);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Interpolation.ValueAt(0.0, in gradInvalidA, in gradInvalidB, 10.0, 5.0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Interpolation.ValueAt(0.0, MarginPadding.ZERO, new MarginPadding(1f), 10.0, 5.0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Interpolation.ValueAt(0.0, RectangleF.EMPTY, new RectangleF(0f, 0f, 1f, 1f), 10.0, 5.0));
     }
@@ -121,12 +140,16 @@ public sealed class InterpolationTests
         var bezier = CubicBezierEasingFunction.EASE;
         var defaultEasing = new DefaultEasingFunction(Easing.InOutCubic);
 
+        var ciStart = ColorInfo.HorizontalGradient(Color4.BLACK, Color4.RED);
+        var ciEnd = ColorInfo.VerticalGradient(Color4.WHITE, Color4.BLUE);
+
         // Warm up JIT for all overloads and generic instantiations.
         _ = Interpolation.ValueAt(0.35, 0.0, 100.0, 0.0, 1.0, defaultEasing);
         _ = Interpolation.ValueAt(0.35, 0f, 100f, 0.0, 1.0, bezier);
         _ = Interpolation.ValueAt(0.35, 0, 100, 0.0, 1.0, defaultEasing);
         _ = Interpolation.ValueAt(0.35, Vector2.Zero, Vector2.One, 0.0, 1.0, bezier);
         _ = Interpolation.ValueAt(0.35, Color4.BLACK, Color4.WHITE, 0.0, 1.0, defaultEasing);
+        _ = Interpolation.ValueAt(0.35, in ciStart, in ciEnd, 0.0, 1.0, defaultEasing);
         _ = Interpolation.ValueAt(0.35, MarginPadding.ZERO, new MarginPadding(10f), 0.0, 1.0, bezier);
         _ = Interpolation.ValueAt(0.35, RectangleF.EMPTY, new RectangleF(1f, 2f, 3f, 4f), 0.0, 1.0, defaultEasing);
 
@@ -137,6 +160,7 @@ public sealed class InterpolationTests
         var n = 0;
         var v = Vector2.Zero;
         var c = Color4.BLACK;
+        var ci = ciStart;
         var m = MarginPadding.ZERO;
         var r = RectangleF.EMPTY;
 
@@ -148,6 +172,7 @@ public sealed class InterpolationTests
             n += Interpolation.ValueAt(t, 0, 100, 0.0, 1.0, defaultEasing);
             v += Interpolation.ValueAt(t, Vector2.Zero, Vector2.One, 0.0, 1.0, bezier);
             c = Interpolation.ValueAt(t, c, Color4.WHITE, 0.0, 1.0, defaultEasing);
+            ci = Interpolation.ValueAt(t, in ci, in ciEnd, 0.0, 1.0, defaultEasing);
             m = Interpolation.ValueAt(t, m, new MarginPadding(10f), 0.0, 1.0, bezier);
             r = Interpolation.ValueAt(t, r, new RectangleF(1f, 2f, 3f, 4f), 0.0, 1.0, defaultEasing);
         }

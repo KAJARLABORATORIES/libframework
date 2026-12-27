@@ -16,6 +16,7 @@ public class SpriteTextDrawNode : DrawNode
     private int glyphCount;
     private long lastLayoutVersion = -1;
     private float horizontalBlockOffset;
+    private Vector2 drawSize;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SpriteTextDrawNode"/> class bound to <paramref name="source"/>.
@@ -78,7 +79,8 @@ public class SpriteTextDrawNode : DrawNode
         ShadowColor = spriteText.ShadowColor;
         ShadowOffset = spriteText.ShadowOffset;
 
-        var drawWidth = spriteText.DrawSize.X;
+        drawSize = spriteText.DrawSize;
+        var drawWidth = drawSize.X;
         horizontalBlockOffset = spriteText.TextAlignment switch
         {
             TextAlignment.Centre when drawWidth > textBounds.X => (drawWidth - textBounds.X) * 0.5f,
@@ -106,17 +108,40 @@ public class SpriteTextDrawNode : DrawNode
 
         if (Shadow)
         {
-            var shadowAlpha = ShadowColor.A * foregroundColor.A;
-
-            if (shadowAlpha > 0f)
+            if (foregroundColor.HasSingleColor)
             {
-                var shadowMatrix = Matrix3x2.CreateTranslation(ShadowOffset) * baseMatrix;
-                var effectiveShadowColor = ShadowColor.WithAlpha(shadowAlpha);
-                drawGlyphPass(renderer, in shadowMatrix, effectiveShadowColor);
+                var shadowAlpha = ShadowColor.A * foregroundColor.TopLeft.A;
+
+                if (shadowAlpha > 0f)
+                {
+                    var shadowMatrix = Matrix3x2.CreateTranslation(ShadowOffset) * baseMatrix;
+                    var effectiveShadowColor = ShadowColor.WithAlpha(shadowAlpha);
+                    drawGlyphPass(renderer, in shadowMatrix, effectiveShadowColor);
+                }
+            }
+            else
+            {
+                var shadowColor = new ColorInfo(
+                    ShadowColor.WithAlpha(ShadowColor.A * foregroundColor.TopLeft.A),
+                    ShadowColor.WithAlpha(ShadowColor.A * foregroundColor.TopRight.A),
+                    ShadowColor.WithAlpha(ShadowColor.A * foregroundColor.BottomRight.A),
+                    ShadowColor.WithAlpha(ShadowColor.A * foregroundColor.BottomLeft.A));
+
+                if (shadowColor.TopLeft.A > 0f
+                    || shadowColor.TopRight.A > 0f
+                    || shadowColor.BottomRight.A > 0f
+                    || shadowColor.BottomLeft.A > 0f)
+                {
+                    var shadowMatrix = Matrix3x2.CreateTranslation(ShadowOffset) * baseMatrix;
+                    drawGlyphPass(renderer, in shadowMatrix, in shadowColor);
+                }
             }
         }
 
-        drawGlyphPass(renderer, in baseMatrix, foregroundColor);
+        if (foregroundColor.HasSingleColor)
+            drawGlyphPass(renderer, in baseMatrix, foregroundColor.TopLeft);
+        else
+            drawGlyphPass(renderer, in baseMatrix, in foregroundColor);
     }
 
     private void drawGlyphPass(IRenderer renderer, in Matrix3x2 matrix, Color4 color)
@@ -134,6 +159,49 @@ public class SpriteTextDrawNode : DrawNode
             else
             {
                 renderer.DrawQuad(glyph.Texture, quad, glyph.TextureCoords, color);
+            }
+        }
+    }
+
+    private void drawGlyphPass(IRenderer renderer, in Matrix3x2 matrix, in ColorInfo color)
+    {
+        var hasValidBounds = drawSize.X > 0f && drawSize.Y > 0f;
+        var invSize = hasValidBounds ? new Vector2(1f / drawSize.X, 1f / drawSize.Y) : Vector2.Zero;
+
+        for (var i = 0; i < glyphCount; i++)
+        {
+            ref readonly var glyph = ref glyphs[i];
+            var rect = glyph.DrawRectangle;
+            var quad = new Quad(rect) * matrix;
+
+            ColorInfo glyphColor;
+
+            if (hasValidBounds)
+            {
+                var left = (rect.Left + horizontalBlockOffset) * invSize.X;
+                var right = (rect.Right + horizontalBlockOffset) * invSize.X;
+                var top = rect.Top * invSize.Y;
+                var bottom = rect.Bottom * invSize.Y;
+
+                glyphColor = new ColorInfo(
+                    color.Interpolate(new Vector2(left, top)),
+                    color.Interpolate(new Vector2(right, top)),
+                    color.Interpolate(new Vector2(right, bottom)),
+                    color.Interpolate(new Vector2(left, bottom)));
+            }
+            else
+            {
+                glyphColor = color;
+            }
+
+            if (glyph.AtlasKind == GlyphAtlasKind.Msdf)
+            {
+                var msdfParameters = glyph.MsdfParameters;
+                renderer.DrawMsdfQuad(glyph.Texture, quad, glyph.TextureCoords, in glyphColor, in msdfParameters);
+            }
+            else
+            {
+                renderer.DrawQuad(glyph.Texture, quad, glyph.TextureCoords, in glyphColor);
             }
         }
     }

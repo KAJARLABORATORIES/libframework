@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using kajarlabs.Framework.Numerics;
 
 namespace kajarlabs.Framework.Scene.Transforms;
 
@@ -12,6 +13,7 @@ internal enum TransformEntryFlags : byte
     Completed = 1 << 3,
     Aborted = 1 << 4,
     ObserverNotified = 1 << 5,
+    UsesColorInfoPool = 1 << 6,
 }
 
 internal struct TransformEntry
@@ -49,6 +51,8 @@ internal struct TransformEntry
 
     public readonly bool IsObserverNotified => (Flags & TransformEntryFlags.ObserverNotified) != 0;
 
+    public readonly bool UsesColorInfoPool => (Flags & TransformEntryFlags.UsesColorInfoPool) != 0;
+
     public readonly TransformTargetKey TargetKey
         => CustomHandler is not null
             ? CustomHandler.TargetKey
@@ -65,40 +69,77 @@ internal struct TransformEntry
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void CaptureStartValue(Drawable target)
+    public void CaptureStartValue(Drawable target, DrawableTransformState state)
     {
         if (CustomHandler is not null)
+        {
             CustomHandler.ReadIntoStartValue(target);
+        }
+        else if (UsesColorInfoPool)
+        {
+            state.SetColorInfoStart(EndValue.AsColorInfoSlot(), target.Color);
+        }
+        else if (BuiltInTarget == BuiltInTransformTarget.Color)
+        {
+            var currentColor = target.Color;
+
+            if (currentColor.HasSingleColor)
+            {
+                StartValue = TransformValue.FromColor4(currentColor.TopLeft);
+            }
+            else
+            {
+                var endColor = ColorInfo.SingleColor(EndValue.AsColor4());
+                var slot = state.AllocateColorInfoSlot(in currentColor, in endColor);
+                EndValue = TransformValue.FromColorInfoSlot(slot);
+                Flags |= TransformEntryFlags.UsesColorInfoPool;
+            }
+        }
         else
+        {
             StartValue = BuiltInTransformHelper.ReadValue(target, BuiltInTarget);
+        }
 
         Flags |= TransformEntryFlags.HasStartValue;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void ApplyStartValue(Drawable target)
+    public readonly void ApplyStartValue(Drawable target, DrawableTransformState state)
     {
         if (CustomHandler is not null)
             CustomHandler.ApplyStartValue(target);
+        else if (UsesColorInfoPool)
+            target.Color = state.GetColorInfoStart(EndValue.AsColorInfoSlot());
         else
             BuiltInTransformHelper.ApplyValue(target, BuiltInTarget, in StartValue);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void ApplyEndValue(Drawable target)
+    public readonly void ApplyEndValue(Drawable target, DrawableTransformState state)
     {
         if (CustomHandler is not null)
             CustomHandler.ApplyEndValue(target);
+        else if (UsesColorInfoPool)
+            target.Color = state.GetColorInfoEnd(EndValue.AsColorInfoSlot());
         else
             BuiltInTransformHelper.ApplyValue(target, BuiltInTarget, in EndValue);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void ApplyAt(Drawable target, double time)
+    public readonly void ApplyAt(Drawable target, DrawableTransformState state, double time)
     {
         if (CustomHandler is not null)
+        {
             CustomHandler.Apply(target, time, StartTime, EndTime);
+        }
+        else if (UsesColorInfoPool)
+        {
+            state.GetColorInfoEndpoints(EndValue.AsColorInfoSlot(), out var start, out var end);
+            target.Color = Interpolation.ValueAt(time, in start, in end, StartTime, EndTime, Easing);
+        }
         else
+        {
             BuiltInTransformHelper.ApplyInterpolated(target, BuiltInTarget, in StartValue, in EndValue, time, StartTime, EndTime, Easing);
+        }
     }
 }

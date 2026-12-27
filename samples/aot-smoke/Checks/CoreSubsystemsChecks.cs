@@ -195,7 +195,7 @@ internal static class CoreSubsystemsChecks
                 || !smokeDrawable.Contains(screenCenter)
                 || !smokeDrawable.UpdateSubTree()
                 || !scheduledCallbackRan
-                || smokeDrawable.DrawColorInfo.Color.A <= 0f)
+                || smokeDrawable.DrawColorInfo.Color.TopLeft.A <= 0f)
             {
                 throw new InvalidOperationException("Drawable scene base check failed under NativeAOT.");
             }

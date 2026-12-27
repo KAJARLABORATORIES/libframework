@@ -51,6 +51,82 @@ public sealed class DrawableBuiltInTransformExtensionsTests
     }
 
     [Fact]
+    public void ColorInfoFadeColorAndFlashColorSupportSolidAndGradientTransitionsAndRewind()
+    {
+        var manualClock = new TestManualClock(initialTime: 0);
+        var clock = new FramedClock(manualClock);
+        var startGradient = ColorInfo.HorizontalGradient(Color4.RED, Color4.BLUE);
+        var targetGradient = ColorInfo.VerticalGradient(Color4.GREEN, Color4.YELLOW);
+        using var box = new Box { Clock = clock, Color = startGradient };
+        box.RemoveCompletedTransforms = false;
+
+        // Gradient -> Gradient transition.
+        box.FadeColor(targetGradient, 100);
+        manualClock.Seek(50);
+        box.UpdateSubTree();
+        Assert.Equal(Interpolation.Lerp(in startGradient, in targetGradient, 0.5), box.Color);
+
+        manualClock.Seek(100);
+        box.UpdateSubTree();
+        Assert.Equal(targetGradient, box.Color);
+
+        // Rewind back to before start restores the original gradient start value.
+        manualClock.Seek(0);
+        box.UpdateSubTree();
+        Assert.Equal(startGradient, box.Color);
+
+        // Gradient -> Solid Color4 transition must smoothly interpolate all 4 corners (auto-promoting to pool).
+        box.RemoveCompletedTransforms = true;
+        box.ClearTransforms();
+        box.Color = startGradient;
+        box.FadeColor(Color4.WHITE, 100);
+
+        manualClock.Seek(50);
+        box.UpdateSubTree();
+        Assert.Equal(new Color4(1f, 0.5f, 0.5f, 1f), box.Color.TopLeft);
+        Assert.Equal(new Color4(0.5f, 0.5f, 1f, 1f), box.Color.TopRight);
+
+        manualClock.Seek(100);
+        box.UpdateSubTree();
+        Assert.Equal(Color4.WHITE, box.Color);
+
+        // FlashColor(ColorInfo) on a gradient drawable flashes and returns cleanly to the underlying gradient.
+        box.Color = startGradient;
+        var flashGradient = ColorInfo.VerticalGradient(Color4.WHITE, Color4.CYAN);
+        box.FlashColor(flashGradient, 100);
+
+        manualClock.Seek(100);
+        box.UpdateSubTree();
+        Assert.Equal(flashGradient, box.Color);
+
+        manualClock.Seek(150);
+        box.UpdateSubTree();
+        Assert.Equal(Interpolation.Lerp(in flashGradient, in startGradient, 0.5), box.Color);
+
+        manualClock.Seek(200);
+        box.UpdateSubTree();
+        Assert.Equal(startGradient, box.Color);
+
+        // Custom value-type easing (CubicBezierEasingFunction) works for ColorInfo gradients.
+        box.FadeColor(targetGradient, 100, CubicBezierEasingFunction.EASE_IN_OUT);
+        manualClock.Seek(250);
+        box.UpdateSubTree();
+        var expectedMid = Interpolation.ValueAt(250, in startGradient, in targetGradient, 200, 300, CubicBezierEasingFunction.EASE_IN_OUT);
+        Assert.Equal(expectedMid, box.Color);
+
+        manualClock.Seek(300);
+        box.UpdateSubTree();
+        Assert.Equal(targetGradient, box.Color);
+
+        // Custom TransformTo / TransformBindableTo with ColorInfo.
+        var colorBindable = new Bindable<ColorInfo>(startGradient);
+        box.TransformBindableTo(colorBindable, targetGradient, 100);
+        manualClock.Seek(350);
+        box.UpdateSubTree();
+        Assert.Equal(Interpolation.Lerp(in startGradient, in targetGradient, 0.5), colorBindable.Value);
+    }
+
+    [Fact]
     public void SpatialGeometryAndCompositePaddingExtensionsWorkAndPreserveConcreteType()
     {
         var manualClock = new TestManualClock(initialTime: 0);

@@ -36,6 +36,36 @@ internal static class TransformsChecks
             throw new InvalidOperationException("Phase 6 transforms sequence/loop/expire check failed under NativeAOT.");
         }
 
+        using (var gradientParent = new Container
+        {
+            Size = new Vector2(200f, 100f),
+            Color = ColorInfo.HorizontalGradient(Color4.RED, Color4.BLUE),
+        })
+        {
+            var gradientChild = new Box
+            {
+                Position = new Vector2(50f, 0f),
+                Size = new Vector2(100f, 100f),
+                Color = ColorInfo.VerticalGradient(Color4.WHITE, new Color4(1f, 1f, 1f, 0.5f)),
+            };
+            gradientParent.Add(gradientChild);
+
+            var inherited = gradientChild.DrawColorInfo.Color;
+            var gradientClock = new FramedClock(new SmokeAdjustableClock());
+            gradientChild.Clock = gradientClock;
+            gradientChild.FadeColor(ColorInfo.VerticalGradient(Color4.GREEN, Color4.YELLOW), 100.0, Easing.OutQuad);
+            gradientChild.UpdateSubTree();
+
+            if (inherited.HasSingleColor
+                || MathF.Abs(inherited.TopLeft.R - 0.75f) > 0.01f
+                || MathF.Abs(inherited.TopRight.B - 0.75f) > 0.01f
+                || MathF.Abs(inherited.BottomLeft.A - 0.5f) > 0.01f
+                || !gradientChild.HasTransforms)
+            {
+                throw new InvalidOperationException("ColorInfo gradient propagation and transform check failed under NativeAOT.");
+            }
+        }
+
         Console.WriteLine("kajarlabs.Framework.Scene.Transforms verified under NativeAOT.");
     }
 }

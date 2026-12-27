@@ -54,6 +54,18 @@ public static class Interpolation
             Lerp(start.A, final.A, amount));
 
     /// <summary>
+    /// Linearly interpolates per-corner colors between <paramref name="start"/> and <paramref name="final"/>
+    /// by <paramref name="amount"/> without clamping <paramref name="amount"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ColorInfo Lerp(in ColorInfo start, in ColorInfo final, double amount)
+        => new(
+            Lerp(start.TopLeft, final.TopLeft, amount),
+            Lerp(start.TopRight, final.TopRight, amount),
+            Lerp(start.BottomRight, final.BottomRight, amount),
+            Lerp(start.BottomLeft, final.BottomLeft, amount));
+
+    /// <summary>
     /// Linearly interpolates component-wise between <paramref name="start"/> and <paramref name="final"/>
     /// by <paramref name="amount"/> without clamping <paramref name="amount"/>.
     /// </summary>
@@ -260,6 +272,43 @@ public static class Interpolation
             return startValue;
 
         return Lerp(startValue, endValue, easing.ApplyEasing((time - startTime) / (endTime - startTime)));
+    }
+
+    /// <summary>
+    /// Evaluates the interpolated <see cref="ColorInfo"/> value at <paramref name="time"/> between
+    /// <paramref name="startTime"/> and <paramref name="endTime"/> using <paramref name="easing"/>.
+    /// </summary>
+    public static ColorInfo ValueAt(
+        double time,
+        in ColorInfo startValue,
+        in ColorInfo endValue,
+        double startTime,
+        double endTime,
+        Easing easing = Easing.None)
+        => ValueAt(time, in startValue, in endValue, startTime, endTime, new DefaultEasingFunction(easing));
+
+    /// <summary>
+    /// Evaluates the interpolated <see cref="ColorInfo"/> value at <paramref name="time"/> between
+    /// <paramref name="startTime"/> and <paramref name="endTime"/> using the value-type easing function <paramref name="easing"/>.
+    /// </summary>
+    public static ColorInfo ValueAt<TEasing>(
+        double time,
+        in ColorInfo startValue,
+        in ColorInfo endValue,
+        double startTime,
+        double endTime,
+        TEasing easing)
+        where TEasing : struct, IEasingFunction
+    {
+        validateTimeBounds(time, startTime, endTime);
+
+        if (time >= endTime)
+            return endValue;
+
+        if (time <= startTime)
+            return startValue;
+
+        return Lerp(in startValue, in endValue, easing.ApplyEasing((time - startTime) / (endTime - startTime)));
     }
 
     /// <summary>

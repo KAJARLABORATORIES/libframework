@@ -178,11 +178,20 @@ internal sealed class SdlGpuRenderer : IHostRenderer
     public void DrawQuad(ITexture texture, RectangleF destination, Color4 color)
         => DrawQuad(texture, Quad.FromRectangle(destination), full_texture_coords, color);
 
+    public void DrawQuad(ITexture texture, RectangleF destination, in ColorInfo color)
+        => DrawQuad(texture, Quad.FromRectangle(destination), full_texture_coords, in color);
+
     public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color)
         => DrawQuad(texture, Quad.FromRectangle(destination), textureCoords, color);
 
+    public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color)
+        => DrawQuad(texture, Quad.FromRectangle(destination), textureCoords, in color);
+
     public void DrawQuad(ITexture texture, Quad destination, Color4 color)
         => DrawQuad(texture, destination, full_texture_coords, color);
+
+    public void DrawQuad(ITexture texture, Quad destination, in ColorInfo color)
+        => DrawQuad(texture, destination, full_texture_coords, in color);
 
     public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color)
     {
@@ -190,6 +199,14 @@ internal sealed class SdlGpuRenderer : IHostRenderer
             ?? throw new InvalidOperationException("Renderer quad batcher is not initialized.");
 
         batcher.DrawQuad(texture, destination, textureCoords, color);
+    }
+
+    public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color)
+    {
+        var batcher = Volatile.Read(ref quadBatcher)
+            ?? throw new InvalidOperationException("Renderer quad batcher is not initialized.");
+
+        batcher.DrawQuad(texture, destination, textureCoords, in color);
     }
 
     public void DrawMsdfQuad(
@@ -202,6 +219,14 @@ internal sealed class SdlGpuRenderer : IHostRenderer
 
     public void DrawMsdfQuad(
         ITexture texture,
+        RectangleF destination,
+        RectangleF textureCoords,
+        in ColorInfo color,
+        in MsdfRenderParameters parameters)
+        => DrawMsdfQuad(texture, Quad.FromRectangle(destination), textureCoords, in color, in parameters);
+
+    public void DrawMsdfQuad(
+        ITexture texture,
         Quad destination,
         RectangleF textureCoords,
         Color4 color,
@@ -211,6 +236,19 @@ internal sealed class SdlGpuRenderer : IHostRenderer
             ?? throw new InvalidOperationException("Renderer quad batcher is not initialized.");
 
         batcher.DrawMsdfQuad(texture, destination, textureCoords, color, in parameters);
+    }
+
+    public void DrawMsdfQuad(
+        ITexture texture,
+        Quad destination,
+        RectangleF textureCoords,
+        in ColorInfo color,
+        in MsdfRenderParameters parameters)
+    {
+        var batcher = Volatile.Read(ref quadBatcher)
+            ?? throw new InvalidOperationException("Renderer quad batcher is not initialized.");
+
+        batcher.DrawMsdfQuad(texture, destination, textureCoords, in color, in parameters);
     }
 
     public void EndFrame(bool faulted = false)

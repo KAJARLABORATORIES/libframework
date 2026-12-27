@@ -39,6 +39,12 @@ internal readonly struct Color4Interpolator : IValueInterpolator<Color4>
     public Color4 Lerp(Color4 start, Color4 end, double amount) => Interpolation.Lerp(start, end, amount);
 }
 
+internal readonly struct ColorInfoInterpolator : IValueInterpolator<ColorInfo>
+{
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ColorInfo Lerp(ColorInfo start, ColorInfo end, double amount) => Interpolation.Lerp(in start, in end, amount);
+}
+
 internal readonly struct MarginPaddingInterpolator : IValueInterpolator<MarginPadding>
 {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

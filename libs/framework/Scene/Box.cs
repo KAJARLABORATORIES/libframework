@@ -31,7 +31,8 @@ public class Box : Drawable
             ArgumentNullException.ThrowIfNull(renderer);
 
             ApplyBlending(renderer);
-            renderer.DrawQuad(renderer.WhitePixel, ScreenSpaceDrawQuad, DrawColorInfo.Color);
+            var color = DrawColorInfo.Color;
+            renderer.DrawQuad(renderer.WhitePixel, ScreenSpaceDrawQuad, in color);
         }
     }
 }

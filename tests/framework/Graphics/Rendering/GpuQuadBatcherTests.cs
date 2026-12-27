@@ -152,6 +152,75 @@ public sealed class GpuQuadBatcherTests
     }
 
     [Fact]
+    public void DrawQuadWithColorInfoEmitsDistinctPerCornerColorsAndBatchesWithUniformQuads()
+    {
+        var backend = new BatcherRecordingBackend
+        {
+            PixelWidth = 800,
+            PixelHeight = 600,
+        };
+        using var renderer = new SdlGpuRenderer(backend, NullLogger.Instance);
+        renderer.Initialize(new nint(0x2000));
+
+        var gradient = new ColorInfo(Color4.RED, Color4.GREEN, Color4.BLUE, Color4.YELLOW);
+        var uniformRect = new RectangleF(0f, 0f, 20f, 10f);
+        var gradientRect = new RectangleF(30f, 40f, 50f, 60f);
+
+        renderer.BeginFrame();
+        renderer.DrawQuad(renderer.WhitePixel, uniformRect, Color4.WHITE);
+        renderer.DrawQuad(renderer.WhitePixel, gradientRect, in gradient);
+        renderer.EndFrame();
+
+        Assert.Equal(1, renderer.LastFrameDrawCallCount);
+        Assert.Equal(2, renderer.LastFrameQuadCount);
+        Assert.Single(backend.DrawCalls);
+        Assert.Equal(12u, backend.DrawCalls[0].NumIndices);
+
+        var verts = backend.VertexUploads[0].Vertices;
+        Assert.Equal(8, verts.Length);
+
+        Assert.Equal(Color4.WHITE, verts[0].Color);
+        Assert.Equal(Color4.WHITE, verts[3].Color);
+
+        Assert.Equal(new TexturedVertex2D(30f, 40f, 0f, 0f, Color4.RED), verts[4]);
+        Assert.Equal(new TexturedVertex2D(80f, 40f, 1f, 0f, Color4.GREEN), verts[5]);
+        Assert.Equal(new TexturedVertex2D(80f, 100f, 1f, 1f, Color4.BLUE), verts[6]);
+        Assert.Equal(new TexturedVertex2D(30f, 100f, 0f, 1f, Color4.YELLOW), verts[7]);
+    }
+
+    [Fact]
+    public void DrawMsdfQuadWithColorInfoEmitsDistinctPerCornerColorsInSingleBatch()
+    {
+        var backend = new BatcherRecordingBackend
+        {
+            PixelWidth = 800,
+            PixelHeight = 600,
+        };
+        using var renderer = new SdlGpuRenderer(backend, NullLogger.Instance);
+        renderer.Initialize(new nint(0x2000));
+
+        using var atlas = renderer.CreateTexture(64, 64);
+        atlas.SetData(new byte[64 * 64 * 4]);
+        var msdf = new MsdfRenderParameters(4f, 64, 64);
+        var gradient = ColorInfo.HorizontalGradient(Color4.CYAN, Color4.MAGENTA);
+
+        renderer.BeginFrame();
+        renderer.DrawMsdfQuad(atlas, new RectangleF(0f, 0f, 16f, 16f), new RectangleF(0f, 0f, 0.5f, 0.5f), Color4.WHITE, in msdf);
+        renderer.DrawMsdfQuad(atlas, new RectangleF(16f, 0f, 16f, 16f), new RectangleF(0.5f, 0f, 0.5f, 0.5f), in gradient, in msdf);
+        renderer.EndFrame();
+
+        Assert.Equal(1, renderer.LastFrameDrawCallCount);
+        Assert.Equal(2, renderer.LastFrameQuadCount);
+
+        var verts = backend.VertexUploads[0].Vertices;
+        Assert.Equal(8, verts.Length);
+        Assert.Equal(Color4.CYAN, verts[4].Color);
+        Assert.Equal(Color4.MAGENTA, verts[5].Color);
+        Assert.Equal(Color4.MAGENTA, verts[6].Color);
+        Assert.Equal(Color4.CYAN, verts[7].Color);
+    }
+
+    [Fact]
     public void AutomaticFlushingSplitsAcrossCapacityAndStateChangesWithBufferCycling()
     {
         var backend = new BatcherRecordingBackend

@@ -615,7 +615,7 @@ public sealed class DevToolsSession : IDisposable
                     current.Origin,
                     current.RelativePositionAxes,
                     current.RelativeSizeAxes,
-                    current.Color,
+                    current.Color.AverageColor,
                     BoundsSnapshot.FromQuad(in quad),
                     current.HasFocus,
                     current.IsHovered,

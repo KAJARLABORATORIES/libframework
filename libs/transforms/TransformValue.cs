@@ -34,6 +34,9 @@ internal readonly struct TransformValue : IEquatable<TransformValue>
     public static TransformValue FromMarginPadding(MarginPadding value) => new(value.Left, value.Top, value.Right, value.Bottom);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static TransformValue FromColorInfoSlot(int slotIndex) => new(BitConverter.Int32BitsToSingle(slotIndex));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public float AsSingle() => A;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -44,6 +47,9 @@ internal readonly struct TransformValue : IEquatable<TransformValue>
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public MarginPadding AsMarginPadding() => new(A, B, C, D);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int AsColorInfoSlot() => BitConverter.SingleToInt32Bits(A);
 
     public bool Equals(TransformValue other)
         => A.Equals(other.A) && B.Equals(other.B) && C.Equals(other.C) && D.Equals(other.D);

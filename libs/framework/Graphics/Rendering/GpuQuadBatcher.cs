@@ -211,12 +211,24 @@ internal sealed class GpuQuadBatcher : IDisposable
     }
 
     public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, Color4 color)
-        => DrawQuad(texture, Quad.FromRectangle(destination), textureCoords, color);
+    {
+        var colorInfo = ColorInfo.SingleColor(color);
+        DrawQuad(texture, Quad.FromRectangle(destination), textureCoords, in colorInfo);
+    }
+
+    public void DrawQuad(ITexture texture, RectangleF destination, RectangleF textureCoords, in ColorInfo color)
+        => DrawQuad(texture, Quad.FromRectangle(destination), textureCoords, in color);
 
     public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, Color4 color)
     {
+        var colorInfo = ColorInfo.SingleColor(color);
+        DrawQuad(texture, destination, textureCoords, in colorInfo);
+    }
+
+    public void DrawQuad(ITexture texture, Quad destination, RectangleF textureCoords, in ColorInfo color)
+    {
         MsdfRenderParameters unused = default;
-        queueQuad(texture, destination, textureCoords, color, QuadShaderMode.Sprite2D, in unused);
+        queueQuad(texture, destination, textureCoords, in color, QuadShaderMode.Sprite2D, in unused);
     }
 
     public void DrawMsdfQuad(
@@ -225,7 +237,18 @@ internal sealed class GpuQuadBatcher : IDisposable
         RectangleF textureCoords,
         Color4 color,
         in MsdfRenderParameters parameters)
-        => DrawMsdfQuad(texture, Quad.FromRectangle(destination), textureCoords, color, in parameters);
+    {
+        var colorInfo = ColorInfo.SingleColor(color);
+        DrawMsdfQuad(texture, Quad.FromRectangle(destination), textureCoords, in colorInfo, in parameters);
+    }
+
+    public void DrawMsdfQuad(
+        ITexture texture,
+        RectangleF destination,
+        RectangleF textureCoords,
+        in ColorInfo color,
+        in MsdfRenderParameters parameters)
+        => DrawMsdfQuad(texture, Quad.FromRectangle(destination), textureCoords, in color, in parameters);
 
     public void DrawMsdfQuad(
         ITexture texture,
@@ -234,15 +257,26 @@ internal sealed class GpuQuadBatcher : IDisposable
         Color4 color,
         in MsdfRenderParameters parameters)
     {
+        var colorInfo = ColorInfo.SingleColor(color);
+        DrawMsdfQuad(texture, destination, textureCoords, in colorInfo, in parameters);
+    }
+
+    public void DrawMsdfQuad(
+        ITexture texture,
+        Quad destination,
+        RectangleF textureCoords,
+        in ColorInfo color,
+        in MsdfRenderParameters parameters)
+    {
         parameters.Validate(nameof(parameters));
-        queueQuad(texture, destination, textureCoords, color, QuadShaderMode.MsdfText2D, in parameters);
+        queueQuad(texture, destination, textureCoords, in color, QuadShaderMode.MsdfText2D, in parameters);
     }
 
     private void queueQuad(
         ITexture texture,
         Quad destination,
         RectangleF textureCoords,
-        Color4 color,
+        in ColorInfo color,
         QuadShaderMode shaderMode,
         in MsdfRenderParameters msdfParameters)
     {
@@ -280,10 +314,10 @@ internal sealed class GpuQuadBatcher : IDisposable
         var vertices = MemoryMarshal.Cast<byte, TexturedVertex2D>(vertexStagingBytes);
         var baseVertex = QueuedQuadCount * 4;
 
-        vertices[baseVertex + 0] = new TexturedVertex2D(destination.TopLeft, new Vector2(textureCoords.Left, textureCoords.Top), color);
-        vertices[baseVertex + 1] = new TexturedVertex2D(destination.TopRight, new Vector2(textureCoords.Right, textureCoords.Top), color);
-        vertices[baseVertex + 2] = new TexturedVertex2D(destination.BottomRight, new Vector2(textureCoords.Right, textureCoords.Bottom), color);
-        vertices[baseVertex + 3] = new TexturedVertex2D(destination.BottomLeft, new Vector2(textureCoords.Left, textureCoords.Bottom), color);
+        vertices[baseVertex + 0] = new TexturedVertex2D(destination.TopLeft, new Vector2(textureCoords.Left, textureCoords.Top), color.TopLeft);
+        vertices[baseVertex + 1] = new TexturedVertex2D(destination.TopRight, new Vector2(textureCoords.Right, textureCoords.Top), color.TopRight);
+        vertices[baseVertex + 2] = new TexturedVertex2D(destination.BottomRight, new Vector2(textureCoords.Right, textureCoords.Bottom), color.BottomRight);
+        vertices[baseVertex + 3] = new TexturedVertex2D(destination.BottomLeft, new Vector2(textureCoords.Left, textureCoords.Bottom), color.BottomLeft);
 
         QueuedQuadCount++;
     }
