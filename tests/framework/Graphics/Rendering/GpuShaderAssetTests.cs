@@ -38,6 +38,10 @@ public sealed class GpuShaderAssetTests
         Assert.Equal(2u, BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT.NumUniformBuffers);
         Assert.Equal(0u, BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT.NumSamplers);
 
+        Assert.Equal(GpuShaderStage.Fragment, BuiltInShaders.EDGE_EFFECT_2D_FRAGMENT.Stage);
+        Assert.Equal(2u, BuiltInShaders.EDGE_EFFECT_2D_FRAGMENT.NumUniformBuffers);
+        Assert.Equal(0u, BuiltInShaders.EDGE_EFFECT_2D_FRAGMENT.NumSamplers);
+
         var allShaders = new[]
         {
             BuiltInShaders.SPRITE_2D_VERTEX,
@@ -46,6 +50,7 @@ public sealed class GpuShaderAssetTests
             BuiltInShaders.SPRITE_2D_MASKED_FRAGMENT,
             BuiltInShaders.MSDF_TEXT_2D_MASKED_FRAGMENT,
             BuiltInShaders.ROUNDED_SHAPE_2D_FRAGMENT,
+            BuiltInShaders.EDGE_EFFECT_2D_FRAGMENT,
         };
 
         foreach (var descriptor in allShaders)
@@ -94,6 +99,14 @@ public sealed class GpuShaderAssetTests
         Assert.Contains("[[user(locn0)]]", roundedMsl, StringComparison.Ordinal);
         Assert.Contains("[[user(locn1)]]", roundedMsl, StringComparison.Ordinal);
         Assert.DoesNotContain("[[user(locn2)]]", roundedMsl, StringComparison.Ordinal);
+
+        var edgeEffectMsl = Encoding.UTF8.GetString(
+            BuiltInShaders.EDGE_EFFECT_2D_FRAGMENT.SelectVariant(GpuShaderFormats.Msl).LoadBytecode().Span);
+        Assert.Contains("EdgeEffectParams", edgeEffectMsl, StringComparison.Ordinal);
+        Assert.Contains("MaskStackParams", edgeEffectMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn0)]]", edgeEffectMsl, StringComparison.Ordinal);
+        Assert.Contains("[[user(locn1)]]", edgeEffectMsl, StringComparison.Ordinal);
+        Assert.DoesNotContain("[[user(locn2)]]", edgeEffectMsl, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -523,6 +523,26 @@ public sealed class SpriteTextTests
         {
         }
 
+        public void DrawEdgeEffect(
+            RectangleF destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+        {
+        }
+
+        public void DrawEdgeEffect(
+            Quad destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+        {
+        }
+
         public void Dispose() => whitePixel.Dispose();
 
         private sealed class DummyTexture : ITexture

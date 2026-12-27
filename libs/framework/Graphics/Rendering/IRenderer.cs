@@ -182,4 +182,26 @@ public interface IRenderer
     /// covering transformed <paramref name="destination"/>.
     /// </summary>
     void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters);
+
+    /// <summary>
+    /// Queues an analytical SDF drop shadow or outer glow covering <paramref name="destination"/>.
+    /// </summary>
+    void DrawEdgeEffect(
+        RectangleF destination,
+        Matrix3x2 matrixInverse,
+        Vector2 size,
+        CornerRadius cornerRadius,
+        in EdgeEffectParameters parameters,
+        float smoothness = 1f);
+
+    /// <summary>
+    /// Queues an analytical SDF drop shadow or outer glow covering transformed <paramref name="destination"/>.
+    /// </summary>
+    void DrawEdgeEffect(
+        Quad destination,
+        Matrix3x2 matrixInverse,
+        Vector2 size,
+        CornerRadius cornerRadius,
+        in EdgeEffectParameters parameters,
+        float smoothness = 1f);
 }

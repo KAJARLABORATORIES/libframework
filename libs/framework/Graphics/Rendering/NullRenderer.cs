@@ -20,6 +20,7 @@ internal sealed class NullRenderer : IHostRenderer
     private QuadShaderMode currentShaderMode;
     private MsdfRenderParameters currentMsdfParameters;
     private GpuRoundedShapeUniform currentRoundedShapeUniform;
+    private GpuEdgeEffectUniform currentEdgeEffectUniform;
     private int maskStackDepth;
     private BlendingParameters currentBlending = BlendingParameters.ALPHA;
     private TextureSamplerParameters currentSampler = TextureSamplerParameters.LINEAR_CLAMP;
@@ -91,6 +92,7 @@ internal sealed class NullRenderer : IHostRenderer
             currentShaderMode = QuadShaderMode.Sprite2D;
             currentMsdfParameters = default;
             currentRoundedShapeUniform = default;
+            currentEdgeEffectUniform = default;
             maskStackDepth = 0;
             queuedQuadCount = 0;
             frameDrawCallCount = 0;
@@ -267,6 +269,65 @@ internal sealed class NullRenderer : IHostRenderer
         parameters.Validate(nameof(parameters));
         var shapeUniform = parameters.ToFragmentUniform(borderOnly: true);
         queueRoundedShape(in shapeUniform);
+    }
+
+    public void DrawEdgeEffect(
+        RectangleF destination,
+        Matrix3x2 matrixInverse,
+        Vector2 size,
+        CornerRadius cornerRadius,
+        in EdgeEffectParameters parameters,
+        float smoothness = 1f)
+        => DrawEdgeEffect(Quad.FromRectangle(destination), matrixInverse, size, cornerRadius, in parameters, smoothness);
+
+    public void DrawEdgeEffect(
+        Quad destination,
+        Matrix3x2 matrixInverse,
+        Vector2 size,
+        CornerRadius cornerRadius,
+        in EdgeEffectParameters parameters,
+        float smoothness = 1f)
+    {
+        parameters.Validate(nameof(parameters));
+
+        if (!float.IsFinite(size.X) || !float.IsFinite(size.Y) || size.X < 0f || size.Y < 0f)
+            throw new ArgumentOutOfRangeException(nameof(size), size, "Edge effect size components must be finite and non-negative.");
+
+        cornerRadius.ValidateNonNegativeFinite(nameof(cornerRadius));
+
+        if (!float.IsFinite(smoothness) || smoothness < 0f)
+            throw new ArgumentOutOfRangeException(nameof(smoothness), smoothness, "Smoothness must be finite and non-negative.");
+
+        if (!parameters.IsVisible || size.X <= 0f || size.Y <= 0f)
+            return;
+
+        var uniform = parameters.ToFragmentUniform(matrixInverse, size, cornerRadius, smoothness);
+        queueEdgeEffect(in uniform);
+    }
+
+    private void queueEdgeEffect(in GpuEdgeEffectUniform edgeEffectUniform)
+    {
+        lock (stateLock)
+        {
+            var effectiveScissor = currentScissor is { } scissor
+                ? RectangleI.Intersect(scissor, Viewport.Bounds)
+                : Viewport.Bounds;
+
+            if (effectiveScissor.IsEmpty)
+                return;
+
+            if (queuedQuadCount > 0
+                && (currentShaderMode != QuadShaderMode.EdgeEffect2D
+                    || currentEdgeEffectUniform != edgeEffectUniform))
+            {
+                flushNullBatchLocked();
+            }
+
+            currentTexture = null;
+            currentShaderMode = QuadShaderMode.EdgeEffect2D;
+            currentEdgeEffectUniform = edgeEffectUniform;
+            queuedQuadCount++;
+        }
     }
 
     private void queueRoundedShape(in GpuRoundedShapeUniform shapeUniform)

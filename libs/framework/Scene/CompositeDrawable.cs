@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using kajarlabs.Framework.DependencyInjection;
+using kajarlabs.Framework.Graphics;
 using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Threading;
 using kajarlabs.Framework.Timing;
@@ -158,6 +159,26 @@ public class CompositeDrawable : Drawable
             Invalidate(Invalidation.DrawNode);
         }
     } = 1f;
+
+    /// <summary>
+    /// Gets or sets the optional analytical SDF edge effect (soft drop shadow or outer glow)
+    /// rendered behind this composite's children and border.
+    /// Defaults to <see cref="EdgeEffectParameters.NONE"/> with zero rendering overhead.
+    /// </summary>
+    public EdgeEffectParameters EdgeEffect
+    {
+        get => field;
+        set
+        {
+            value.Validate(nameof(value));
+
+            if (field == value)
+                return;
+
+            field = value;
+            Invalidate(Invalidation.DrawNode);
+        }
+    } = EdgeEffectParameters.NONE;
 
     /// <summary>
     /// Copies the current internal children of this composite into <paramref name="destination"/> in depth order.

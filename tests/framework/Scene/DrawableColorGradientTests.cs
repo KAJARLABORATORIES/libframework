@@ -286,6 +286,24 @@ public sealed class DrawableColorGradientTests
         public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
             => DrawCalls.Add(borderColor);
 
+        public void DrawEdgeEffect(
+            RectangleF destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+            => DrawCalls.Add(parameters.Color);
+
+        public void DrawEdgeEffect(
+            Quad destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+            => DrawCalls.Add(parameters.Color);
+
         public void Dispose() => whitePixel.Dispose();
 
         private sealed class DummyTexture(int width, int height) : ITexture

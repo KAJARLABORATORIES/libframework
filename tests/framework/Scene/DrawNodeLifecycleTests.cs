@@ -277,6 +277,24 @@ public sealed class DrawNodeLifecycleTests
         public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
             => Operations.Add("DrawRoundedBorder");
 
+        public void DrawEdgeEffect(
+            RectangleF destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+            => Operations.Add("DrawEdgeEffect");
+
+        public void DrawEdgeEffect(
+            Quad destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+            => Operations.Add("DrawEdgeEffect");
+
         private sealed class StubTexture : ITexture
         {
             public int Width => 1;

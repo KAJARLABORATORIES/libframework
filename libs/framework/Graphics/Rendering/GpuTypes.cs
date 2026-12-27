@@ -237,6 +237,7 @@ internal enum QuadShaderMode : byte
     Sprite2D = 0,
     MsdfText2D = 1,
     RoundedShape2D = 2,
+    EdgeEffect2D = 3,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -291,3 +292,12 @@ internal readonly record struct GpuRoundedShapeUniform(
     float Smoothness,
     float Mode,
     float Reserved);
+
+[StructLayout(LayoutKind.Sequential)]
+internal readonly record struct GpuEdgeEffectUniform(
+    Vector4 Row0,
+    Vector4 Row1,
+    Vector4 EffectRadii,
+    Vector4 HollowRadii,
+    Vector4 OffsetAndParams,
+    Vector4 Flags);

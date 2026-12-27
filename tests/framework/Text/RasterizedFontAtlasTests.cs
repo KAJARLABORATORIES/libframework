@@ -583,6 +583,26 @@ public sealed class RasterizedFontAtlasTests
         public void DrawRoundedBorder(Quad destination, in ColorInfo borderColor, in RoundedRectParameters parameters)
         {
         }
+
+        public void DrawEdgeEffect(
+            RectangleF destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+        {
+        }
+
+        public void DrawEdgeEffect(
+            Quad destination,
+            Matrix3x2 matrixInverse,
+            Vector2 size,
+            CornerRadius cornerRadius,
+            in EdgeEffectParameters parameters,
+            float smoothness = 1f)
+        {
+        }
     }
 
     private sealed class RecordingTexture : ITexture

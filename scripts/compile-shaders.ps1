@@ -38,7 +38,8 @@ $shaders = @(
     @{ Name = "MsdfText2D.frag"; Stage = "fragment"; Source = "MsdfText2D.frag.hlsl" },
     @{ Name = "Sprite2DMasked.frag"; Stage = "fragment"; Source = "Sprite2DMasked.frag.hlsl" },
     @{ Name = "MsdfText2DMasked.frag"; Stage = "fragment"; Source = "MsdfText2DMasked.frag.hlsl" },
-    @{ Name = "RoundedShape2D.frag"; Stage = "fragment"; Source = "RoundedShape2D.frag.hlsl" }
+    @{ Name = "RoundedShape2D.frag"; Stage = "fragment"; Source = "RoundedShape2D.frag.hlsl" },
+    @{ Name = "EdgeEffect2D.frag"; Stage = "fragment"; Source = "EdgeEffect2D.frag.hlsl" }
 )
 
 $targets = @(
