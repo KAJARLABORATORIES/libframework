@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\libs\devtools\kajarlabs.Framework.DevTools.csproj" />
+    <ProjectReference Include="..\..\libs\devtools-mcp\kajarlabs.Framework.DevTools.Mcp.csproj" />
     <ProjectReference Include="..\..\libs\testing\kajarlabs.Framework.Testing.csproj" />
     <ProjectReference Include="..\..\libs\testing-browser\kajarlabs.Framework.Testing.Browser.csproj" />
     <ProjectReference Include="..\..\libs\transforms\kajarlabs.Framework.Scene.Transforms.csproj" />

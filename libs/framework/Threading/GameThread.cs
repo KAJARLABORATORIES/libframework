@@ -19,6 +19,7 @@ public abstract class GameThread : IDisposable
     private Thread? managedThread;
     private int state = (int)GameThreadState.Stopped;
     private long frameCount;
+    private double lastWorkDurationMs;
     private double targetFrequency;
     private Exception? startupException;
     private Exception? unhandledException;
@@ -86,6 +87,11 @@ public abstract class GameThread : IDisposable
     /// Gets the total number of frames processed by this thread across its runs.
     /// </summary>
     public long FrameCount => Volatile.Read(ref frameCount);
+
+    /// <summary>
+    /// Gets the CPU work duration in milliseconds of the most recently completed frame, excluding throttling waits.
+    /// </summary>
+    public double LastWorkDurationMs => Volatile.Read(ref lastWorkDurationMs);
 
     /// <summary>
     /// Gets a value indicating whether the calling thread is the owning thread.
@@ -391,9 +397,13 @@ public abstract class GameThread : IDisposable
     {
         while (!stopSignal.IsSet)
         {
-            var frameStartMs = getElapsedMilliseconds(loopStartTimestamp, timeProvider.GetTimestamp());
+            var frameStartTimestamp = timeProvider.GetTimestamp();
+            var frameStartMs = getElapsedMilliseconds(loopStartTimestamp, frameStartTimestamp);
 
             performFrame();
+
+            var workDurationMs = getElapsedMilliseconds(frameStartTimestamp, timeProvider.GetTimestamp());
+            Volatile.Write(ref lastWorkDurationMs, Math.Max(0.0, workDurationMs));
 
             if (stopSignal.IsSet)
                 break;

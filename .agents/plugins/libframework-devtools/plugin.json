@@ -1,0 +1,6 @@
+{
+  "name": "libframework-devtools",
+  "displayName": "libframework DevTools",
+  "version": "1.0.0",
+  "description": "DevTools MCP server for kajarlabs.Framework."
+}

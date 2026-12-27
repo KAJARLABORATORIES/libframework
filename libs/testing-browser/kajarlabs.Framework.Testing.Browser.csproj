@@ -6,6 +6,8 @@
     <InternalsVisibleTo Include="kajarlabs.Framework.Testing.Browser.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\devtools\kajarlabs.Framework.DevTools.csproj" />
+    <ProjectReference Include="..\devtools-mcp\kajarlabs.Framework.DevTools.Mcp.csproj" />
     <ProjectReference Include="..\testing\kajarlabs.Framework.Testing.csproj" />
     <ProjectReference Include="..\ui\kajarlabs.Framework.UI.csproj" />
     <ProjectReference Include="..\code-analysis\kajarlabs.Framework.CodeAnalysis.csproj"

@@ -219,6 +219,37 @@ public sealed partial class TestBrowserGame : Game
     }
 
     /// <summary>
+    /// Sets the <see cref="TestScene.SceneClock"/> playback rate multiplier directly.
+    /// </summary>
+    /// <param name="rate">A positive finite rate multiplier (for example, <c>0.5</c>, <c>1.0</c>, <c>2.0</c>).</param>
+    public void SetClockRate(double rate)
+    {
+        if (!double.IsFinite(rate) || rate <= 0)
+            throw new ArgumentOutOfRangeException(nameof(rate), rate, "Clock rate must be a positive finite number.");
+
+        if (ActiveScene is { } scene)
+            scene.SceneClock.Rate = rate;
+
+        toolbar.SetRateLabel($"{rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}x");
+    }
+
+    /// <summary>
+    /// Explicitly pauses or resumes the active <see cref="TestScene.SceneClock"/>.
+    /// </summary>
+    public void SetClockPaused(bool paused)
+    {
+        if (ActiveScene is not { } scene)
+            return;
+
+        if (paused)
+            scene.SceneClock.Stop();
+        else
+            scene.SceneClock.Start();
+
+        refreshClockState();
+    }
+
+    /// <summary>
     /// Toggles <see cref="AutoRunOnSelect"/>.
     /// </summary>
     public void ToggleAutoRun()

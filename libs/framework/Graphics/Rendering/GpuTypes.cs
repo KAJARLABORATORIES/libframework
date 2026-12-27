@@ -45,6 +45,13 @@ internal readonly record struct GpuTextureFormat(uint RawValue)
     public static readonly GpuTextureFormat INVALID = new(0);
 }
 
+internal enum GpuPixelFormatKind
+{
+    Unsupported = 0,
+    Rgba8 = 1,
+    Bgra8 = 2,
+}
+
 internal readonly record struct GpuTextureDescription(
     uint Width,
     uint Height,

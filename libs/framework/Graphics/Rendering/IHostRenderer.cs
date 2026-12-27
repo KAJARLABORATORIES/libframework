@@ -14,5 +14,7 @@ internal interface IHostRenderer : IRenderer, IDisposable
 
     void RefreshSurface();
 
+    Task<CapturedFrame?> CaptureFrameAsync(CancellationToken cancellationToken = default);
+
     void Shutdown();
 }

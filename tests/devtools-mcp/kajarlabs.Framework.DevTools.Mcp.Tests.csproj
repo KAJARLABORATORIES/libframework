@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Label="C#">
+    <OutputType>Exe</OutputType>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\libs\framework\kajarlabs.Framework.csproj" />
+    <ProjectReference Include="..\..\libs\devtools\kajarlabs.Framework.DevTools.csproj" />
+    <ProjectReference Include="..\..\libs\devtools-mcp\kajarlabs.Framework.DevTools.Mcp.csproj" />
+  </ItemGroup>
+</Project>

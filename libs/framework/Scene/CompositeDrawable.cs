@@ -83,6 +83,27 @@ public class CompositeDrawable : Drawable
     }
 
     /// <summary>
+    /// Copies the current internal children of this composite into <paramref name="destination"/> in depth order.
+    /// </summary>
+    /// <param name="destination">The list to populate with the current internal children.</param>
+    public void CopyInternalChildren(List<Drawable> destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        lock (childrenLock)
+        {
+            if (childrenSortDirty)
+            {
+                internalChildren.Sort(depth_comparer);
+                childrenSortDirty = false;
+            }
+
+            for (var i = 0; i < internalChildren.Count; i++)
+                destination.Add(internalChildren[i]);
+        }
+    }
+
+    /// <summary>
     /// Gets the size available to children inside this composite after subtracting <see cref="Padding"/>.
     /// </summary>
     protected internal override Vector2 ChildSize => Vector2.Max(Vector2.Zero, DrawSize - Padding.Total);
@@ -1115,7 +1136,7 @@ public class CompositeDrawable : Drawable
                 if (phase != AsyncLoadPhase.Loading)
                     return;
 
-                isCancelled = externalCancelRequested
+                isCancelled = Volatile.Read(ref externalCancelRequested)
                               || linkedCts.IsCancellationRequested
                               || Volatile.Read(ref owner.isDisposingOrDisposed)
                               || owner.IsDisposed
@@ -1158,7 +1179,7 @@ public class CompositeDrawable : Drawable
                 if (phase != AsyncLoadPhase.Loading)
                     return;
 
-                if (externalCancelRequested
+                if (Volatile.Read(ref externalCancelRequested)
                     || linkedCts.IsCancellationRequested
                     || Volatile.Read(ref owner.isDisposingOrDisposed)
                     || owner.IsDisposed
@@ -1198,7 +1219,7 @@ public class CompositeDrawable : Drawable
 
                 scheduledDelegate = null;
 
-                if (externalCancelRequested
+                if (Volatile.Read(ref externalCancelRequested)
                     || linkedCts.IsCancellationRequested
                     || Volatile.Read(ref owner.isDisposingOrDisposed)
                     || owner.IsDisposed
@@ -1259,8 +1280,8 @@ public class CompositeDrawable : Drawable
 
         private void onExternalCancelled()
         {
-            externalCancelRequested = true;
-            linkedCts.Cancel();
+            Volatile.Write(ref externalCancelRequested, true);
+            tryCancelLinkedCts();
 
             ScheduledDelegate? pendingDelegate;
 
@@ -1283,7 +1304,7 @@ public class CompositeDrawable : Drawable
 
         private void cancelImmediate(bool disposeAllComponents)
         {
-            linkedCts.Cancel();
+            tryCancelLinkedCts();
 
             ScheduledDelegate? pendingDelegate;
 
@@ -1353,7 +1374,36 @@ public class CompositeDrawable : Drawable
         }
 
         private CancellationToken selectCancelToken()
-            => externalCancelRequested && externalToken.CanBeCanceled ? externalToken : CancellationToken.None;
+            => Volatile.Read(ref externalCancelRequested) && externalToken.CanBeCanceled ? externalToken : CancellationToken.None;
+
+        private bool tryAcquireLinkedCts()
+        {
+            while (true)
+            {
+                var count = Volatile.Read(ref ctsRefCount);
+
+                if (count <= 0)
+                    return false;
+
+                if (Interlocked.CompareExchange(ref ctsRefCount, count + 1, count) == count)
+                    return true;
+            }
+        }
+
+        private void tryCancelLinkedCts()
+        {
+            if (!tryAcquireLinkedCts())
+                return;
+
+            try
+            {
+                linkedCts.Cancel();
+            }
+            finally
+            {
+                releaseLinkedCts();
+            }
+        }
 
         private void releaseLinkedCts()
         {

@@ -95,6 +95,30 @@ public sealed partial class AudioManager : IDisposable
         }
     }
 
+    /// <summary>
+    /// Gets the number of active tracks currently registered with this manager.
+    /// </summary>
+    public int ActiveTrackCount
+    {
+        get
+        {
+            lock (registryLock)
+                return activeTracks.Count;
+        }
+    }
+
+    /// <summary>
+    /// Gets the number of active samples currently registered with this manager.
+    /// </summary>
+    public int ActiveSampleCount
+    {
+        get
+        {
+            lock (registryLock)
+                return activeSamples.Count;
+        }
+    }
+
     internal IAudioBackend ActiveBackend => Volatile.Read(ref activeBackend);
 
     /// <summary>

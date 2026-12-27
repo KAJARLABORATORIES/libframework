@@ -87,7 +87,7 @@ public sealed partial class GameHostTests : IDisposable
     {
         var callerThreadId = Environment.CurrentManagedThreadId;
         var backend = new FakePlatformBackend();
-        var game = new RecordingGame(exitAfterUpdates: 3);
+        var game = new RecordingGame(exitAfterUpdates: 3, canExit: () => !backend.PollEventThreadIds.IsEmpty);
 
         using var host = new GameHost(createTestOptions(), backend);
         host.Run(game);
@@ -736,12 +736,14 @@ public sealed partial class GameHostTests : IDisposable
         public GameWindow ResolvedWindow { get; private set; } = null!;
     }
 
-    private sealed class RecordingGame(int exitAfterUpdates) : Game
+    private sealed class RecordingGame(int exitAfterUpdates, Func<bool>? canExit = null) : Game
     {
+        private int drawThreadId;
+
         public bool Loaded { get; private set; }
         public bool ExitingCalled { get; private set; }
         public int UpdateThreadId { get; private set; }
-        public int DrawThreadId { get; private set; }
+        public int DrawThreadId => Volatile.Read(ref drawThreadId);
         public int UpdateCount { get; private set; }
 
         protected override void Load() => Loaded = true;
@@ -751,11 +753,11 @@ public sealed partial class GameHostTests : IDisposable
             UpdateThreadId = Environment.CurrentManagedThreadId;
             UpdateCount++;
 
-            if (UpdateCount >= exitAfterUpdates && DrawThreadId != 0)
+            if (UpdateCount >= exitAfterUpdates && DrawThreadId != 0 && (canExit is null || canExit()))
                 Exit();
         }
 
-        protected override void Draw() => DrawThreadId = Environment.CurrentManagedThreadId;
+        protected override void Draw() => Volatile.Write(ref drawThreadId, Environment.CurrentManagedThreadId);
 
         protected override void Exiting() => ExitingCalled = true;
     }

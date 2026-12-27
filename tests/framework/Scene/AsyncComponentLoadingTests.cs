@@ -247,6 +247,50 @@ public sealed partial class AsyncComponentLoadingTests
     }
 
     [Fact]
+    public async Task ConcurrentDisposeAndExternalCancellationNeverThrowObjectDisposedException()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        for (var i = 0; i < 150; i++)
+        {
+            using var externalCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            using var parent = new ServiceCachingContainer("stress-parent");
+            parent.Load(DependencyCollection.EMPTY);
+
+            var child = new AsyncProbeDrawable();
+            var loadTask = parent.LoadComponentAsync(child, loaded => parent.Add(loaded), externalCts.Token);
+
+            var cancelTask = Task.Run(() => externalCts.Cancel(), ct);
+
+            if ((i & 1) == 0)
+            {
+                // Race UpdateSubTree completion directly against external cancellation and parent disposal.
+                parent.UpdateSubTree();
+            }
+            else if ((i % 3) == 0)
+            {
+                // Race component disposal directly against background completion and parent disposal.
+                child.Dispose();
+            }
+
+            parent.Dispose();
+
+            await cancelTask;
+
+            try
+            {
+                await loadTask;
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected whenever cancellation or disposal wins the race.
+            }
+
+            Assert.True(child.IsDisposed);
+        }
+    }
+
+    [Fact]
     public async Task DisposingPendingComponentWhileLoadingCancelsLoadAndBatchSafely()
     {
         var ct = TestContext.Current.CancellationToken;
