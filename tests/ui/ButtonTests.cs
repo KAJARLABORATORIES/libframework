@@ -31,6 +31,60 @@ public sealed class ButtonTests
         Assert.Equal(0L, game.SteadyStateAllocatedBytes);
     }
 
+    [Fact]
+    public void ButtonUsesNativeRoundedFocusBorderAndSyncsCornerRadiusAndThickness()
+    {
+        using var host = new HeadlessGameHost();
+        using var game = new RoundedButtonStyleGame();
+        host.RunFrames(game, 4);
+
+        Assert.True(game.Verified);
+    }
+
+    private sealed class RoundedButtonStyleGame : Game
+    {
+        private readonly Button button = new()
+        {
+            Size = new Vector2(160f, 40f),
+            Text = "Rounded",
+        };
+
+        private int frame;
+
+        public bool Verified { get; private set; }
+
+        protected override void Load() => Root.Add(button);
+
+        protected override void Update()
+        {
+            frame++;
+
+            if (frame == 1)
+            {
+                Assert.True(button.Masking);
+                Assert.Equal(new CornerRadius(6f), button.CornerRadius);
+                Assert.Equal(2f, button.FocusBorderThickness);
+
+                var indicator = Assert.IsType<Container>(button.FocusIndicator);
+                Assert.Empty(indicator.Children);
+                Assert.Equal(button.CornerRadius, indicator.CornerRadius);
+                Assert.Equal(2f, indicator.BorderThickness);
+                Assert.Equal(ColorInfo.SingleColor(Color4.WHITE), indicator.BorderColor);
+
+                // Dynamic updates propagate cleanly to default native focus border.
+                var asymmetric = new CornerRadius(14f, 6f, 14f, 2f);
+                button.CornerRadius = asymmetric;
+                button.FocusBorderThickness = 3f;
+                Assert.Equal(asymmetric, indicator.CornerRadius);
+                Assert.Equal(3f, indicator.BorderThickness);
+
+                Assert.Throws<ArgumentOutOfRangeException>(() => button.FocusBorderThickness = -1f);
+                Assert.Throws<ArgumentOutOfRangeException>(() => button.FocusBorderThickness = float.NaN);
+                Verified = true;
+            }
+        }
+    }
+
     private sealed class ButtonBehaviorGame : Game
     {
         private readonly HeadlessGameHost host;

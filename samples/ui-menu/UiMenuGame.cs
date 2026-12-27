@@ -1,6 +1,7 @@
 using System.Numerics;
 using kajarlabs.Framework.Bindables;
 using kajarlabs.Framework.DependencyInjection;
+using kajarlabs.Framework.Graphics;
 using kajarlabs.Framework.Input;
 using kajarlabs.Framework.Numerics;
 using kajarlabs.Framework.Platform;
@@ -167,6 +168,17 @@ internal sealed partial class MainMenuScreen : Screen
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
             Size = new Vector2(400f, 430f),
+            Masking = true,
+            CornerRadius = 14f,
+            BorderThickness = 1.5f,
+            BorderColor = Color4.FromRgba(0x30363DFF),
+            EdgeEffect = new EdgeEffectParameters
+            {
+                Type = EdgeEffectType.Shadow,
+                Color = Color4.BLACK.WithAlpha(0.45f),
+                Radius = 24f,
+                Offset = new Vector2(0f, 8f),
+            },
         };
 
         var cardBackground = new Box
@@ -380,6 +392,10 @@ internal sealed partial class CatalogScreen : Screen
             Origin = Anchor.TopRight,
             RelativeSizeAxes = Axes.Both,
             Size = new Vector2(0.40f, 1f),
+            Masking = true,
+            CornerRadius = 12f,
+            BorderThickness = 1.5f,
+            BorderColor = Color4.FromRgba(0x30363DFF),
         };
 
         detailPanel.Add(new Box
@@ -519,6 +535,17 @@ internal sealed partial class SettingsScreen : Screen
             Anchor = Anchor.Centre,
             Origin = Anchor.Centre,
             Size = new Vector2(520f, 400f),
+            Masking = true,
+            CornerRadius = 14f,
+            BorderThickness = 1.5f,
+            BorderColor = Color4.FromRgba(0x30363DFF),
+            EdgeEffect = new EdgeEffectParameters
+            {
+                Type = EdgeEffectType.Shadow,
+                Color = Color4.BLACK.WithAlpha(0.45f),
+                Radius = 24f,
+                Offset = new Vector2(0f, 8f),
+            },
         };
 
         card.Add(new Box
