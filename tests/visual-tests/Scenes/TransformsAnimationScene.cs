@@ -4,7 +4,7 @@ using kajarlabs.Framework.Scene;
 using kajarlabs.Framework.Scene.Transforms;
 using kajarlabs.Framework.Testing;
 
-namespace kajarlabs.Framework.Samples.VisualTests.Scenes;
+namespace kajarlabs.Framework.VisualTests.Scenes;
 
 /// <summary>
 /// Visual test verifying chained transform sequences driven deterministically by <see cref="TestScene.SceneClock"/>.

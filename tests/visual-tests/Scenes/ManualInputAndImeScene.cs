@@ -7,7 +7,7 @@ using kajarlabs.Framework.Testing;
 using kajarlabs.Framework.Text;
 using kajarlabs.Framework.UI;
 
-namespace kajarlabs.Framework.Samples.VisualTests.Scenes;
+namespace kajarlabs.Framework.VisualTests.Scenes;
 
 /// <summary>
 /// Visual test exercising synthetic pointer, keyboard, and IME text steps in <see cref="ManualInputTestScene"/>,

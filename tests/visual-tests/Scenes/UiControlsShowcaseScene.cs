@@ -6,7 +6,7 @@ using kajarlabs.Framework.Testing;
 using kajarlabs.Framework.Text;
 using kajarlabs.Framework.UI;
 
-namespace kajarlabs.Framework.Samples.VisualTests.Scenes;
+namespace kajarlabs.Framework.VisualTests.Scenes;
 
 /// <summary>
 /// Visual test verifying <see cref="UI"/> containers, buttons, scroll containers, and step controls.

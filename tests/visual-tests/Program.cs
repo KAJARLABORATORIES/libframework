@@ -2,9 +2,9 @@ using System.Globalization;
 using kajarlabs.Framework.DevTools;
 using kajarlabs.Framework.DevTools.Mcp;
 using kajarlabs.Framework.Platform;
-using kajarlabs.Framework.Samples.VisualTests;
 using kajarlabs.Framework.Testing.Browser;
 using kajarlabs.Framework.Testing.Browser.Mcp;
+using kajarlabs.Framework.VisualTests;
 
 TimeSpan? autoExitAfter = null;
 int? mcpPort = null;

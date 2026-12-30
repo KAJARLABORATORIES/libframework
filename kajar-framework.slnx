@@ -22,7 +22,8 @@
     <Project Path="tests/testing-browser/kajarlabs.Framework.Testing.Browser.Tests.csproj" />
     <Project Path="tests/testing-xunit/kajarlabs.Framework.Testing.Xunit.Tests.csproj" />
     <Project Path="tests/ui/kajarlabs.Framework.UI.Tests.csproj" />
-    <Project Path="tests/visual-tests/kajarlabs.Framework.Samples.VisualTests.Tests.csproj" />
+    <Project Path="tests/visual-tests/kajarlabs.Framework.VisualTests.csproj" />
+    <Project Path="tests/visual-tests-xunit/kajarlabs.Framework.VisualTests.Tests.csproj" />
   </Folder>
   <Project Path="libs/framework/kajarlabs.Framework.csproj" />
   <Project Path="libs/devtools/kajarlabs.Framework.DevTools.csproj" />
