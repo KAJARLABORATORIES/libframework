@@ -56,7 +56,7 @@ Complete multi-screen menu built with `kajarlabs.Framework.UI` (`ScreenStack`, `
 ## Testing & NativeAOT Verification
 
 ### `samples/visual-tests`
-Runs `TestBrowserGame` (`kajarlabs.Framework.Testing.Browser`) against the shared visual test suite also executed headlessly by `tests/visual-tests`.
+Minimal getting-started example demonstrating how to wire up `TestBrowserGame` (`kajarlabs.Framework.Testing.Browser`), `[TestSceneRegistry]`, a basic `TestScene`, and a `ManualInputTestScene`. The full framework visual test suite lives in `tests/visual-tests` (run interactively with `dotnet run --project tests/visual-tests`) and executes headlessly under `dotnet test` via `tests/visual-tests-xunit`.
 
 ### `samples/aot-smoke`
 Published with `PublishAot=true` and executed on every CI run across Windows, Linux, and macOS. Organized under `Checks/` into 9 per-subsystem modules verifying SDL3 initialization, `GameHost`, `HeadlessGameHost`, scene graph, DI/bindables, input, transforms, resources/`TextureCache`, MSDF/raster text, audio, UI, and the testing framework under NativeAOT.
