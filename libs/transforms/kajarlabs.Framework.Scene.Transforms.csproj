@@ -6,6 +6,6 @@
     <InternalsVisibleTo Include="kajarlabs.Framework.Scene.Transforms.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\framework\kajarlabs.Framework.csproj" />
+    <ProjectReference Include="..\framework\kajarlabs.Framework.csproj" PrivateAssets="none" />
   </ItemGroup>
 </Project>
