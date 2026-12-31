@@ -25,6 +25,6 @@ public sealed class SharedVisualScenesTests : TestSceneTestBase
     public void VisualTestRegistryDiscoversExpectedSharedScenes()
     {
         var registry = VisualTestScenesRegistry.CreateRegistry();
-        Assert.Equal(8, registry.Scenes.Count);
+        Assert.Equal(11, registry.Scenes.Count);
     }
 }
