@@ -34,14 +34,14 @@ public sealed partial class KeyBindingContainerTestScene : ManualInputTestScene
             // 1. Mode None: single keys, modifier chords, inner-vs-outer consumption, and auto-release on new binding.
             noneOuterHandler = new ActionStatusTile("None (Outer Fallback)", consumeReload: true)
             {
-                Position = new Vector2(24f, 168f),
-                Size = new Vector2(210f, 110f),
+                Position = new Vector2(20f, 160f),
+                Size = new Vector2(190f, 104f),
             };
 
             noneInnerHandler = new ActionStatusTile("None (Inner Consumes)", consumeReload: false)
             {
-                Position = new Vector2(24f, 36f),
-                Size = new Vector2(210f, 110f),
+                Position = new Vector2(20f, 32f),
+                Size = new Vector2(190f, 104f),
             };
 
             var noneModeContainer = new ConfiguredKeyBindingContainer(
@@ -61,8 +61,8 @@ public sealed partial class KeyBindingContainerTestScene : ManualInputTestScene
             // 2. Mode All: multiple bindings remain active concurrently while held.
             allHandler = new ActionStatusTile("Mode: All (Simultaneous)", consumeReload: true)
             {
-                Position = new Vector2(256f, 36f),
-                Size = new Vector2(210f, 110f),
+                Position = new Vector2(226f, 32f),
+                Size = new Vector2(190f, 104f),
             };
 
             var allModeContainer = new ConfiguredKeyBindingContainer(
@@ -80,8 +80,8 @@ public sealed partial class KeyBindingContainerTestScene : ManualInputTestScene
             // 3. Mode Unique: requires exact key match with no extra keys held.
             uniqueHandler = new ActionStatusTile("Mode: Unique (Exact)", consumeReload: true)
             {
-                Position = new Vector2(488f, 36f),
-                Size = new Vector2(210f, 110f),
+                Position = new Vector2(432f, 32f),
+                Size = new Vector2(190f, 104f),
             };
 
             var uniqueModeContainer = new ConfiguredKeyBindingContainer(

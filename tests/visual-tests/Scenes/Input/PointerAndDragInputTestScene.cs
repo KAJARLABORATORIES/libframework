@@ -35,14 +35,14 @@ public sealed partial class PointerAndDragInputTestScene : ManualInputTestScene
 
             pointerPad = new InteractivePointerPad
             {
-                Position = new Vector2(24f, 24f),
-                Size = new Vector2(210f, 110f),
+                Position = new Vector2(20f, 20f),
+                Size = new Vector2(190f, 110f),
             };
 
             var dragStage = new Container
             {
-                Position = new Vector2(256f, 24f),
-                Size = new Vector2(280f, 140f),
+                Position = new Vector2(226f, 20f),
+                Size = new Vector2(244f, 136f),
                 Masking = true,
                 CornerRadius = 10f,
                 BorderThickness = 1.5f,
@@ -57,34 +57,34 @@ public sealed partial class PointerAndDragInputTestScene : ManualInputTestScene
                     },
                     dragCard = new DraggableCard
                     {
-                        Position = new Vector2(20f, 34f),
-                        Size = new Vector2(110f, 70f),
+                        Position = new Vector2(16f, 32f),
+                        Size = new Vector2(104f, 70f),
                     },
                 ],
             };
 
             scrollPad = new ScrollPad
             {
-                Position = new Vector2(24f, 156f),
-                Size = new Vector2(210f, 110f),
+                Position = new Vector2(20f, 150f),
+                Size = new Vector2(190f, 110f),
             };
 
             focusPadA = new FocusPad("Focus A")
             {
-                Position = new Vector2(256f, 184f),
-                Size = new Vector2(132f, 82f),
+                Position = new Vector2(226f, 176f),
+                Size = new Vector2(116f, 84f),
             };
 
             focusPadB = new FocusPad("Focus B")
             {
-                Position = new Vector2(404f, 184f),
-                Size = new Vector2(132f, 82f),
+                Position = new Vector2(354f, 176f),
+                Size = new Vector2(116f, 84f),
             };
 
             maskedHost = new Container
             {
-                Position = new Vector2(560f, 24f),
-                Size = new Vector2(130f, 140f),
+                Position = new Vector2(486f, 20f),
+                Size = new Vector2(130f, 136f),
                 Masking = true,
                 CornerRadius = 10f,
                 BorderThickness = 2f,
@@ -99,7 +99,7 @@ public sealed partial class PointerAndDragInputTestScene : ManualInputTestScene
                     },
                     maskedInnerPad = new InteractivePointerPad
                     {
-                        Position = new Vector2(40f, 24f),
+                        Position = new Vector2(40f, 22f),
                         Size = new Vector2(160f, 92f),
                     },
                 ],
@@ -137,9 +137,16 @@ public sealed partial class PointerAndDragInputTestScene : ManualInputTestScene
         {
             TestAssert.NotNull(dragCard);
 
-            var start = dragCard.ScreenSpaceDrawQuad.Center;
-            var end = start + new Vector2(90f, 18f);
-            Drag(start, end, MouseButton.Left);
+            var localCenter = dragCard.DrawSize * 0.5f;
+            var start = dragCard.ToScreenSpace(localCenter);
+            var thresholdCross = dragCard.ToScreenSpace(localCenter + new Vector2(36f, 6f));
+            var end = dragCard.ToScreenSpace(localCenter + new Vector2(90f, 16f));
+
+            MoveMouseTo(start);
+            PressButton(MouseButton.Left);
+            MoveMouseTo(thresholdCross);
+            MoveMouseTo(end);
+            ReleaseButton(MouseButton.Left);
         });
 
         AddAssert("Draggable card moved by drag delta and completed DragEnd", () =>

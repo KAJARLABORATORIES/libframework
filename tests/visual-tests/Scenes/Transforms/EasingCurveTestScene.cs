@@ -14,8 +14,8 @@ namespace kajarlabs.Framework.VisualTests.Scenes.Transforms;
 [TestScene(Name = "Easing Curves & CubicBezier", Group = "Transforms")]
 public sealed partial class EasingCurveTestScene : TestScene
 {
-    private const float track_start_x = 176f;
-    private const float track_end_x = 576f;
+    private const float track_start_x = 168f;
+    private const float track_end_x = 548f;
     private const double race_duration_ms = 200.0;
 
     private static readonly (string Name, Easing Easing, uint Rgba)[] standard_lanes =
