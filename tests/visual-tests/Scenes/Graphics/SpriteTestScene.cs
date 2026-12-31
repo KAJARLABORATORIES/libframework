@@ -5,9 +5,11 @@ using kajarlabs.Framework.Graphics;
 using kajarlabs.Framework.Graphics.Rendering;
 using kajarlabs.Framework.IO.Resources;
 using kajarlabs.Framework.Numerics;
+using kajarlabs.Framework.Platform;
 using kajarlabs.Framework.Scene;
 using kajarlabs.Framework.Testing;
 using kajarlabs.Framework.Text;
+using kajarlabs.Framework.Threading;
 
 namespace kajarlabs.Framework.VisualTests.Scenes.Graphics;
 
@@ -23,8 +25,12 @@ public sealed partial class SpriteTestScene : TestScene
     [Resolved]
     private IRenderer renderer = null!;
 
+    [Resolved(CanBeNull = true)]
+    private GameHost? host;
+
     private ITexture? checkerboardTexture;
     private ITexture? subRegionTexture;
+    private ITexture? cachedTexture;
     private MemoryResourceProvider? memoryResources;
     private TextureCache? localTextureCache;
 
@@ -45,21 +51,9 @@ public sealed partial class SpriteTestScene : TestScene
         AddStep("Create procedural textures, TextureCache PNG, and Sprite showcase", () =>
         {
             Clear();
-            disposeOwnedResources();
-
-            // 1. 8x8 high-contrast checkerboard to highlight Nearest vs Linear filtering & Repeat wrapping.
-            checkerboardTexture = createCheckerboardTexture(renderer, 8, 8);
-
-            // 2. 16x16 texture exercising full SetData + rectangular sub-region SetData update.
-            subRegionTexture = createSubRegionTexture(renderer);
-
-            // 3. In-memory PNG decoded via TextureCache + MemoryResourceProvider (zero external binary files).
-            var pngPixels = buildGradientPixels(48, 32);
-            var pngBytes = PngEncoder.EncodeRgba8(48, 32, pngPixels);
-            memoryResources = new MemoryResourceProvider();
-            memoryResources.Add("Textures/procedural-badge.png", pngBytes);
-            localTextureCache = new TextureCache(renderer, memoryResources);
-            var cachedTexture = localTextureCache.Get("Textures/procedural-badge");
+            ensureTexturesCreated();
+            TestAssert.NotNull(checkerboardTexture);
+            TestAssert.NotNull(subRegionTexture);
             TestAssert.NotNull(cachedTexture);
 
             nearestSprite = new Sprite
@@ -223,32 +217,84 @@ public sealed partial class SpriteTestScene : TestScene
             TestAssert.Equal(BlendingParameters.NONE, noneBlendSprite.Blending);
             TestAssert.False(noneBlendSprite.Blending.IsEnabled);
         });
-
-        AddTearDownStep("Dispose procedural textures and local TextureCache", disposeOwnedResources);
     }
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing)
-            disposeOwnedResources();
+            scheduleSafeResourceDisposal();
 
         base.Dispose(disposing);
     }
 
-    private void disposeOwnedResources()
+    private void ensureTexturesCreated()
     {
-        localTextureCache?.Dispose();
+        if (checkerboardTexture is not null && subRegionTexture is not null && cachedTexture is not null)
+            return;
+
+        // 1. 8x8 high-contrast checkerboard to highlight Nearest vs Linear filtering & Repeat wrapping.
+        checkerboardTexture = createCheckerboardTexture(renderer, 8, 8);
+
+        // 2. 16x16 texture exercising full SetData + rectangular sub-region SetData update.
+        subRegionTexture = createSubRegionTexture(renderer);
+
+        // 3. In-memory PNG decoded via TextureCache + MemoryResourceProvider (zero external binary files).
+        var pngPixels = buildGradientPixels(48, 32);
+        var pngBytes = PngEncoder.EncodeRgba8(48, 32, pngPixels);
+        memoryResources = new MemoryResourceProvider();
+        memoryResources.Add("Textures/procedural-badge.png", pngBytes);
+        localTextureCache = new TextureCache(renderer, memoryResources);
+        cachedTexture = localTextureCache.Get("Textures/procedural-badge");
+    }
+
+    private void scheduleSafeResourceDisposal()
+    {
+        var cache = localTextureCache;
+        var resources = memoryResources;
+        var checker = checkerboardTexture;
+        var subRegion = subRegionTexture;
+
         localTextureCache = null;
-
-        memoryResources?.Dispose();
         memoryResources = null;
-
-        checkerboardTexture?.Dispose();
         checkerboardTexture = null;
-
-        subRegionTexture?.Dispose();
         subRegionTexture = null;
+        cachedTexture = null;
+
+        if (cache is null && resources is null && checker is null && subRegion is null)
+            return;
+
+        void disposeAll()
+        {
+            cache?.Dispose();
+            resources?.Dispose();
+            checker?.Dispose();
+            subRegion?.Dispose();
+        }
+
+        if (host is { } attachedHost
+            && attachedHost.Threads.Draw.State == GameThreadState.Running
+            && !attachedHost.IsExitRequested)
+        {
+            // Defer disposal past the current update frame's triple-buffer publish and one subsequent draw frame
+            // so the DrawThread never encounters a disposed GpuTexture while rendering a previous snapshot.
+            attachedHost.Threads.Update.Scheduler.Add(() =>
+            {
+                if (attachedHost.Threads.Draw.State == GameThreadState.Running && !attachedHost.IsExitRequested)
+                {
+                    attachedHost.Threads.Draw.Scheduler.Add(() =>
+                        attachedHost.Threads.Draw.Scheduler.Add(disposeAll));
+                }
+                else
+                {
+                    disposeAll();
+                }
+            });
+        }
+        else
+        {
+            disposeAll();
+        }
     }
 
     private static SpriteText createCaption(string text, float x, float y)
