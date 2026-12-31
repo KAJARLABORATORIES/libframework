@@ -5,15 +5,15 @@ using kajarlabs.Framework.Scene;
 using kajarlabs.Framework.Testing;
 using kajarlabs.Framework.Text;
 
-namespace kajarlabs.Framework.VisualTests.Scenes;
+namespace kajarlabs.Framework.VisualTests.Scenes.Graphics;
 
 /// <summary>
-/// Visual test showcasing <see cref="EdgeEffectParameters"/> on <see cref="CompositeDrawable"/>:
-/// elevated drop shadows, additive neon/focus glows, hollow shadows on translucent panels,
-/// asymmetric per-corner radii, rotated shadows, and ancestor-masked clipping.
+/// Visual test verifying <see cref="EdgeEffectParameters"/> on <see cref="CompositeDrawable"/>:
+/// elevated drop shadows, additive neon/focus glows, <see cref="EdgeEffectType.None"/> toggling,
+/// hollow shadows on translucent panels, asymmetric per-corner radii, rotated glows, and ancestor-masked clipping.
 /// </summary>
-[TestScene(Name = "Edge Effects (Shadow & Glow)", Group = "Graphics")]
-public sealed partial class EdgeEffectsScene : TestScene
+[TestScene(Name = "Edge Effects", Group = "Graphics")]
+public sealed partial class EdgeEffectTestScene : TestScene
 {
     private Container? elevatedCard;
     private Container? glowCard;
@@ -22,9 +22,9 @@ public sealed partial class EdgeEffectsScene : TestScene
     private Container? rotatedShadowCard;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="EdgeEffectsScene"/> class.
+    /// Initializes a new instance of the <see cref="EdgeEffectTestScene"/> class.
     /// </summary>
-    public EdgeEffectsScene()
+    public EdgeEffectTestScene()
     {
         AddStep("Build edge effects showcase", () =>
         {
@@ -269,7 +269,16 @@ public sealed partial class EdgeEffectsScene : TestScene
                 ],
             };
 
-            AddRange([lightBackdrop, elevatedCard, hollowTranslucentPanel, asymmetricCard, darkBackdrop, glowCard, rotatedShadowCard, clippedGlowHost]);
+            AddRange([
+                lightBackdrop,
+                elevatedCard,
+                hollowTranslucentPanel,
+                asymmetricCard,
+                darkBackdrop,
+                glowCard,
+                rotatedShadowCard,
+                clippedGlowHost,
+            ]);
         });
 
         AddSliderStep("Shadow radius", 0f, 36f, 18f, radius =>
@@ -284,6 +293,20 @@ public sealed partial class EdgeEffectsScene : TestScene
                 card.EdgeEffect = card.EdgeEffect with { Offset = new Vector2(0f, offsetY) };
         });
 
+        AddToggleStep("Hollow shadow mode", hollow =>
+        {
+            if (hollowTranslucentPanel is { } panel)
+                panel.EdgeEffect = panel.EdgeEffect with { Hollow = hollow };
+        }, initialValue: true);
+
+        AddStep("Switch elevated card between None and Shadow", () =>
+        {
+            TestAssert.NotNull(elevatedCard);
+            elevatedCard.EdgeEffect = elevatedCard.EdgeEffect with { Type = EdgeEffectType.None };
+            TestAssert.Equal(EdgeEffectType.None, elevatedCard.EdgeEffect.Type);
+            elevatedCard.EdgeEffect = elevatedCard.EdgeEffect with { Type = EdgeEffectType.Shadow };
+        });
+
         AddAssert("Edge effects configured with Shadow, Glow, and Hollow modes", () =>
         {
             TestAssert.NotNull(elevatedCard);
@@ -296,6 +319,7 @@ public sealed partial class EdgeEffectsScene : TestScene
             TestAssert.Equal(EdgeEffectType.Glow, glowCard.EdgeEffect.Type);
             TestAssert.True(hollowTranslucentPanel.EdgeEffect.Hollow);
             TestAssert.True(asymmetricCard.CornerRadius.TopLeft > asymmetricCard.CornerRadius.BottomLeft);
+            TestAssert.True(MathF.Abs(rotatedShadowCard.Rotation + 12f) < 0.01f);
         });
     }
 }
