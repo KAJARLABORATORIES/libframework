@@ -27,6 +27,12 @@ public sealed partial class TextBoxTestScene : ManualInputTestScene
     private int commitCount;
     private string lastCommitted = string.Empty;
 
+    private static KeyModifiers primaryShortcutModifier
+        => OperatingSystem.IsMacOS() ? KeyModifiers.Super : KeyModifiers.Control;
+
+    private static Key primaryShortcutKey
+        => OperatingSystem.IsMacOS() ? Key.SuperLeft : Key.ControlLeft;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="TextBoxTestScene"/> class.
     /// </summary>
@@ -146,10 +152,10 @@ public sealed partial class TextBoxTestScene : ManualInputTestScene
             ReleaseKey(Key.ShiftLeft, KeyModifiers.None);
             TestAssert.Equal("world", editableTextBox.SelectedText);
 
-            // Copy selection (Ctrl+C), replace with "kajar", then paste at end.
-            PressKey(Key.ControlLeft, KeyModifiers.Control);
-            TapKey(Key.C, KeyModifiers.Control);
-            ReleaseKey(Key.ControlLeft, KeyModifiers.None);
+            // Copy selection (Ctrl/Cmd+C), replace with "kajar", then paste at end.
+            PressKey(primaryShortcutKey, primaryShortcutModifier);
+            TapKey(Key.C, primaryShortcutModifier);
+            ReleaseKey(primaryShortcutKey, KeyModifiers.None);
 
             TypeText("kajar");
             TestAssert.Equal("hello kajar", editableTextBox.Text);
@@ -161,9 +167,9 @@ public sealed partial class TextBoxTestScene : ManualInputTestScene
             TapKey(Key.End);
             TypeText(" ");
 
-            PressKey(Key.ControlLeft, KeyModifiers.Control);
-            TapKey(Key.V, KeyModifiers.Control);
-            ReleaseKey(Key.ControlLeft, KeyModifiers.None);
+            PressKey(primaryShortcutKey, primaryShortcutModifier);
+            TapKey(Key.V, primaryShortcutModifier);
+            ReleaseKey(primaryShortcutKey, KeyModifiers.None);
         });
 
         AddAssert("Caret navigation, selection, clipboard paste, Backspace, and Delete produced expected string", () =>
@@ -177,9 +183,9 @@ public sealed partial class TextBoxTestScene : ManualInputTestScene
             TestAssert.NotNull(editableTextBox);
             TestAssert.NotNull(limitedTextBox);
 
-            PressKey(Key.ControlLeft, KeyModifiers.Control);
-            TapKey(Key.A, KeyModifiers.Control);
-            ReleaseKey(Key.ControlLeft, KeyModifiers.None);
+            PressKey(primaryShortcutKey, primaryShortcutModifier);
+            TapKey(Key.A, primaryShortcutModifier);
+            ReleaseKey(primaryShortcutKey, KeyModifiers.None);
             TestAssert.Equal("ello kaja world", editableTextBox.SelectedText);
 
             TypeText("kajarlabs");
