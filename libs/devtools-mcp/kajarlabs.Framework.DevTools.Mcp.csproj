@@ -9,6 +9,6 @@
     <PackageReference Include="ModelContextProtocol.Core" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\devtools\kajarlabs.Framework.DevTools.csproj" />
+    <ProjectReference Include="..\devtools\kajarlabs.Framework.DevTools.csproj" PrivateAssets="none" />
   </ItemGroup>
 </Project>

@@ -10,7 +10,7 @@
     <PackageReference Include="xunit.v3.extensibility.core" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\testing\kajarlabs.Framework.Testing.csproj" />
+    <ProjectReference Include="..\testing\kajarlabs.Framework.Testing.csproj" PrivateAssets="none" />
     <ProjectReference Include="..\code-analysis\kajarlabs.Framework.CodeAnalysis.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false"

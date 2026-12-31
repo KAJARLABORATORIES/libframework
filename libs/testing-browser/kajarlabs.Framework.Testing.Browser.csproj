@@ -6,10 +6,10 @@
     <InternalsVisibleTo Include="kajarlabs.Framework.Testing.Browser.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\devtools\kajarlabs.Framework.DevTools.csproj" />
-    <ProjectReference Include="..\devtools-mcp\kajarlabs.Framework.DevTools.Mcp.csproj" />
-    <ProjectReference Include="..\testing\kajarlabs.Framework.Testing.csproj" />
-    <ProjectReference Include="..\ui\kajarlabs.Framework.UI.csproj" />
+    <ProjectReference Include="..\devtools\kajarlabs.Framework.DevTools.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\devtools-mcp\kajarlabs.Framework.DevTools.Mcp.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\testing\kajarlabs.Framework.Testing.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\ui\kajarlabs.Framework.UI.csproj" PrivateAssets="none" />
     <ProjectReference Include="..\code-analysis\kajarlabs.Framework.CodeAnalysis.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false"
