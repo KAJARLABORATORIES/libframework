@@ -223,8 +223,8 @@ if (!testResult.Succeeded || testResult.PassedSteps != 2)
 
 using var host = new HeadlessGameHost();
 using var session = new DevToolsSession(host);
-using var game = new ExternalConsumerGame(session);
-host.RunFrames(game, 12);
+using var game = new ExternalConsumerGame(host, session);
+host.RunFrames(game, 200);
 
 if (!game.Verified)
     throw new InvalidOperationException("ExternalConsumerGame did not complete verification.");
@@ -239,6 +239,7 @@ internal sealed record ConsumerToken(string Value);
 
 internal sealed partial class ExternalConsumerGame : Game
 {
+    private readonly HeadlessGameHost host;
     private readonly DevToolsSession session;
 
     [Cached]
@@ -248,8 +249,9 @@ internal sealed partial class ExternalConsumerGame : Game
     private Box? animatedBox;
     private int frames;
 
-    public ExternalConsumerGame(DevToolsSession session)
+    public ExternalConsumerGame(HeadlessGameHost host, DevToolsSession session)
     {
+        this.host = host;
         this.session = session;
     }
 
@@ -285,16 +287,23 @@ internal sealed partial class ExternalConsumerGame : Game
     protected override void Update()
     {
         frames++;
-        if (frames == 8)
+        if (frames < 8)
+            return;
+
+        if (child?.ResolvedToken.Value != "from-nuget")
+            throw new InvalidOperationException("Transitive [Cached]/[Resolved] dependency injection failed.");
+
+        if (session.Host != Host)
+            throw new InvalidOperationException("DevToolsSession host mismatch.");
+
+        if (host.Renderer.LastFrameQuadCount < 1)
         {
-            if (child?.ResolvedToken.Value != "from-nuget")
-                throw new InvalidOperationException("Transitive [Cached]/[Resolved] dependency injection failed.");
-
-            if (session.Host != Host)
-                throw new InvalidOperationException("DevToolsSession host mismatch.");
-
-            Verified = true;
+            Thread.Sleep(1);
+            return;
         }
+
+        Verified = true;
+        host.Exit();
     }
 }
 
