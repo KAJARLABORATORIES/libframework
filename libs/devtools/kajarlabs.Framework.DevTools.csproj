@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>UI-agnostic runtime introspection, telemetry snapshots, log ring buffer, and NativeAOT PNG screenshot encoding for kajarlabs.Framework.</Description>
+    <PackageTags>kajarlabs;framework;gamedev;devtools;introspection;telemetry;diagnostics;nativeaot</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="kajarlabs.Framework.DevTools.Tests" />
