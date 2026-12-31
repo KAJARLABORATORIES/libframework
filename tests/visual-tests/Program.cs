@@ -80,7 +80,7 @@ try
         new TestBrowserOptions
         {
             AutoRunOnSelect = false,
-            InitialSceneName = "Anchoring & Layout",
+            InitialSceneName = "Anchor & Origin",
             AutoExitAfter = autoExitAfter,
         });
     host.Run(game);
