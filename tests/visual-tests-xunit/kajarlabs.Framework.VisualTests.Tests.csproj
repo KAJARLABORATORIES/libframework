@@ -15,6 +15,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\libs\testing\kajarlabs.Framework.Testing.csproj" />
     <ProjectReference Include="..\..\libs\testing-xunit\kajarlabs.Framework.Testing.Xunit.csproj" />
-    <ProjectReference Include="..\..\samples\visual-tests\kajarlabs.Framework.Samples.VisualTests.csproj" />
+    <ProjectReference Include="..\visual-tests\kajarlabs.Framework.VisualTests.csproj" />
   </ItemGroup>
 </Project>

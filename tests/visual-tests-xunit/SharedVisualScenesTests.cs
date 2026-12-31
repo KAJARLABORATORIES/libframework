@@ -1,6 +1,6 @@
 using kajarlabs.Framework.Testing.Xunit;
 
-namespace kajarlabs.Framework.Samples.VisualTests.Tests;
+namespace kajarlabs.Framework.VisualTests.Tests;
 
 [Collection(HeadlessTestCollections.NAME)]
 public sealed class SharedVisualScenesTests : TestSceneTestBase

@@ -4,7 +4,7 @@ using kajarlabs.Framework.Scene;
 using kajarlabs.Framework.Testing;
 using kajarlabs.Framework.Text;
 
-namespace kajarlabs.Framework.Samples.VisualTests.Scenes;
+namespace kajarlabs.Framework.VisualTests.Scenes;
 
 /// <summary>
 /// Visual test showcasing uniform and per-corner <see cref="CornerRadius"/>, native SDF borders,

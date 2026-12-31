@@ -5,7 +5,7 @@ using kajarlabs.Framework.Scene.Transforms;
 using kajarlabs.Framework.Testing;
 using kajarlabs.Framework.Text;
 
-namespace kajarlabs.Framework.Samples.VisualTests.Scenes;
+namespace kajarlabs.Framework.VisualTests.Scenes;
 
 /// <summary>
 /// Visual test showcasing horizontal, vertical, four-corner, hierarchical, text, and animated <see cref="ColorInfo"/> gradients.

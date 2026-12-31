@@ -95,4 +95,4 @@ public static partial class MyTestSceneRegistry
 - **Under `dotnet test` (`kajarlabs.Framework.Testing.Xunit`)**: Execute any `TestScene` via `HeadlessTestSceneRunner.Run<ColorBoxTestScene>()` or the xUnit v3 adapter so visual tests run in CI on Windows, Linux, and macOS.
 - **Interactively (`kajarlabs.Framework.Testing.Browser`)**: Pass `MyTestSceneRegistry.CreateRegistry()` to `new TestBrowserGame(registry)` to browse, search, adjust clock speed, toggle interactive controls, and step through every scene live.
 
-See [`samples/visual-tests`](../../samples/visual-tests) and [`tests/visual-tests`](../../tests/visual-tests) for a complete shared setup.
+See [`samples/visual-tests`](../../samples/visual-tests) for a minimal getting-started example, and [`tests/visual-tests`](../../tests/visual-tests) + [`tests/visual-tests-xunit`](../../tests/visual-tests-xunit) for the full framework visual test suite and headless xUnit v3 setup.

@@ -1,6 +1,6 @@
 using kajarlabs.Framework.Testing;
 
-namespace kajarlabs.Framework.Samples.VisualTests;
+namespace kajarlabs.Framework.VisualTests;
 
 /// <summary>
 /// Compile-time, NativeAOT-safe registry discovering every visual <see cref="TestScene"/> in this assembly.
