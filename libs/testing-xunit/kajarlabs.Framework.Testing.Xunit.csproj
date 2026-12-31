@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>xUnit v3 adapter for running runner-agnostic kajarlabs.Framework.Testing TestScene suites under dotnet test.</Description>
+    <PackageTags>kajarlabs;framework;gamedev;testing;xunit;xunit-v3;headless</PackageTags>
     <IsAotCompatible>false</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>

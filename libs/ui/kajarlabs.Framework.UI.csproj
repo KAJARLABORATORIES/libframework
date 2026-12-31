@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Screen navigation, layout containers, and interactive UI controls for kajarlabs.Framework.</Description>
+    <PackageTags>kajarlabs;framework;gamedev;2d;ui;controls;screens;nativeaot</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="kajarlabs.Framework.UI.Tests" />

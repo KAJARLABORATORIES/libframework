@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>A lean, extensible game framework for .NET.</Description>
+    <PackageTags>kajarlabs;framework;gamedev;2d;sdl3;sdl-gpu;nativeaot;aot;audio;graphics</PackageTags>
     <PackageLicenseExpression>MIT AND OFL-1.1 AND MIT-0</PackageLicenseExpression>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Fluent transform timelines, easing curves, and animation sequences for kajarlabs.Framework.</Description>
+    <PackageTags>kajarlabs;framework;gamedev;2d;transforms;animations;easing;nativeaot</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="kajarlabs.Framework.Scene.Transforms.Tests" />

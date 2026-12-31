@@ -6,7 +6,7 @@ Screen navigation, flow layout containers, and interactive UI controls for [`kaj
 
 - **Screen navigation** — `Screen` and `ScreenStack` with async loading, scoped dependency injection, and push/exit/suspend/resume lifecycle hooks.
 - **Layout containers** — `FillFlowContainer` (horizontal/vertical/full fill with spacing) and `ScrollContainer` with `Scrollbar`.
-- **Interactive controls** — `ClickableContainer`, `Button`, and Unicode/IME/clipboard-aware `TextBox`.
+- **Interactive controls** — `ClickableContainer`, `Button`, Unicode/IME/clipboard-aware `TextBox`, `SliderBar`, `Checkbox`, and `ToggleSwitch`.
 - **NativeAOT-compatible** — fully `IsAotCompatible` with zero runtime reflection.
 
 ## Installation
