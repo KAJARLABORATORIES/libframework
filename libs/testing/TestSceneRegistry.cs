@@ -24,16 +24,20 @@ public sealed class TestSceneRegistry
     }
 
     /// <summary>
-    /// Registers a concrete <typeparamref name="TScene"/> with an optional explicit name, group, and description.
+    /// Registers a concrete <typeparamref name="TScene"/> with an optional explicit name, group, description, and scenarios.
     /// </summary>
-    public TestSceneRegistry Register<TScene>(string? name = null, string? group = null, string? description = null)
+    public TestSceneRegistry Register<TScene>(
+        string? name = null,
+        string? group = null,
+        string? description = null,
+        IReadOnlyList<TestScenarioDescriptor>? scenarios = null)
         where TScene : TestScene, new()
     {
         var sceneType = typeof(TScene);
         var resolvedName = string.IsNullOrWhiteSpace(name) ? sceneType.Name : name;
         var resolvedGroup = group ?? inferGroupFromNamespace(sceneType.Namespace);
 
-        return Register(new TestSceneDescriptor(resolvedName, resolvedGroup, static () => new TScene(), description));
+        return Register(new TestSceneDescriptor(resolvedName, resolvedGroup, static () => new TScene(), description, scenarios));
     }
 
     /// <summary>
@@ -50,7 +54,7 @@ public sealed class TestSceneRegistry
     /// <summary>
     /// Populates <paramref name="destination"/> with all registered scenes matching <paramref name="query"/>
     /// case-insensitively on <see cref="TestSceneDescriptor.Name"/>, <see cref="TestSceneDescriptor.Group"/>,
-    /// or <see cref="TestSceneDescriptor.FullName"/>.
+    /// <see cref="TestSceneDescriptor.FullName"/>, or any registered scenario name.
     /// </summary>
     public void Filter(string? query, List<TestSceneDescriptor> destination)
     {
@@ -70,13 +74,34 @@ public sealed class TestSceneRegistry
         {
             var descriptor = scenes[i];
 
-            if (descriptor.FullName.AsSpan().Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-                || descriptor.Name.AsSpan().Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-                || descriptor.Group.AsSpan().Contains(trimmed, StringComparison.OrdinalIgnoreCase))
-            {
+            if (matchesDescriptor(descriptor, trimmed))
                 destination.Add(descriptor);
+        }
+    }
+
+    private static bool matchesDescriptor(TestSceneDescriptor descriptor, ReadOnlySpan<char> query)
+    {
+        if (descriptor.FullName.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase)
+            || descriptor.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase)
+            || descriptor.Group.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var scenarios = descriptor.Scenarios;
+
+        for (var i = 0; i < scenarios.Count; i++)
+        {
+            var scenario = scenarios[i];
+
+            if (scenario.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase)
+                || scenario.MethodName.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
             }
         }
+
+        return false;
     }
 
     private void ensureSorted()

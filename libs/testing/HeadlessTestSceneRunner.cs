@@ -23,9 +23,19 @@ public static class HeadlessTestSceneRunner
     /// and throws <see cref="TestSceneFailureException"/> on failure.
     /// </summary>
     public static TestSceneRunResult Run(TestSceneDescriptor descriptor, HeadlessTestOptions? options = null)
+        => Run(descriptor, scenario: null, options);
+
+    /// <summary>
+    /// Executes the <see cref="TestScene"/> described by <paramref name="descriptor"/> and optional
+    /// <paramref name="scenario"/> headlessly, throwing <see cref="TestSceneFailureException"/> on failure.
+    /// </summary>
+    public static TestSceneRunResult Run(
+        TestSceneDescriptor descriptor,
+        TestScenarioDescriptor? scenario,
+        HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        return Run(descriptor.Factory, descriptor.FullName, options);
+        return Run(() => descriptor.CreateScene(scenario), descriptor.FormatDisplayName(scenario), options);
     }
 
     /// <summary>
@@ -55,9 +65,20 @@ public static class HeadlessTestSceneRunner
     /// and returns the structured <see cref="TestSceneRunResult"/> without throwing on scene failure.
     /// </summary>
     public static TestSceneRunResult TryRun(TestSceneDescriptor descriptor, HeadlessTestOptions? options = null)
+        => TryRun(descriptor, scenario: null, options);
+
+    /// <summary>
+    /// Executes the <see cref="TestScene"/> described by <paramref name="descriptor"/> and optional
+    /// <paramref name="scenario"/> headlessly and returns the structured <see cref="TestSceneRunResult"/>
+    /// without throwing on scene failure.
+    /// </summary>
+    public static TestSceneRunResult TryRun(
+        TestSceneDescriptor descriptor,
+        TestScenarioDescriptor? scenario,
+        HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        return TryRun(descriptor.Factory, descriptor.FullName, options);
+        return TryRun(() => descriptor.CreateScene(scenario), descriptor.FormatDisplayName(scenario), options);
     }
 
     /// <summary>
