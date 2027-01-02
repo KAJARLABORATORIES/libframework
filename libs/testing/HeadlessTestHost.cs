@@ -29,9 +29,20 @@ public sealed class HeadlessTestHost : IDisposable
     /// and throws <see cref="TestSceneFailureException"/> if the scene fails.
     /// </summary>
     public TestSceneRunResult Run(TestSceneDescriptor descriptor, HeadlessTestOptions? options = null)
+        => Run(descriptor, scenario: null, options);
+
+    /// <summary>
+    /// Executes the <see cref="TestScene"/> described by <paramref name="descriptor"/> and optional
+    /// <paramref name="scenario"/> on this reusable headless host and throws
+    /// <see cref="TestSceneFailureException"/> if the scene fails.
+    /// </summary>
+    public TestSceneRunResult Run(
+        TestSceneDescriptor descriptor,
+        TestScenarioDescriptor? scenario,
+        HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        return Run(descriptor.Factory, descriptor.FullName, options);
+        return Run(() => descriptor.CreateScene(scenario), descriptor.FormatDisplayName(scenario), options);
     }
 
     /// <summary>
@@ -60,9 +71,19 @@ public sealed class HeadlessTestHost : IDisposable
     /// and returns its structured result.
     /// </summary>
     public TestSceneRunResult TryRun(TestSceneDescriptor descriptor, HeadlessTestOptions? options = null)
+        => TryRun(descriptor, scenario: null, options);
+
+    /// <summary>
+    /// Executes the <see cref="TestScene"/> described by <paramref name="descriptor"/> and optional
+    /// <paramref name="scenario"/> on this reusable headless host and returns its structured result.
+    /// </summary>
+    public TestSceneRunResult TryRun(
+        TestSceneDescriptor descriptor,
+        TestScenarioDescriptor? scenario,
+        HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        return TryRun(descriptor.Factory, descriptor.FullName, options);
+        return TryRun(() => descriptor.CreateScene(scenario), descriptor.FormatDisplayName(scenario), options);
     }
 
     /// <summary>

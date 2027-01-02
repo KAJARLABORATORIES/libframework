@@ -44,10 +44,8 @@ public sealed partial class EasingCurveTestScene : TestScene
     private float outQuadMidpointX;
     private float overshootMidpointX;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EasingCurveTestScene"/> class.
-    /// </summary>
-    public EasingCurveTestScene()
+    /// <inheritdoc />
+    protected override void SetUpSteps()
     {
         AddStep("Build easing comparison lanes", () =>
         {
@@ -91,7 +89,14 @@ public sealed partial class EasingCurveTestScene : TestScene
                 Depth = 20f,
             });
         });
+    }
 
+    /// <summary>
+    /// Verifies midpoint divergence across InQuad, Linear, OutQuad, and CubicBezier overshoot curves.
+    /// </summary>
+    [TestScenario("Midpoint curve divergence", Order = 1)]
+    public void MidpointCurveDivergence()
+    {
         AddStep("Start synchronized easing race (200 ms)", startRace);
 
         AddWaitTimeStep("Advance to ~50% midpoint (100 ms)", race_duration_ms * 0.5);
@@ -115,8 +120,17 @@ public sealed partial class EasingCurveTestScene : TestScene
             TestAssert.True(outQuadMidpointX > linearMidpointX + 40f);
             TestAssert.True(overshootMidpointX > linearMidpointX + 60f);
         });
+    }
 
-        AddWaitTimeStep("Advance to race completion (120 ms)", (race_duration_ms * 0.5) + 20.0);
+    /// <summary>
+    /// Verifies every easing and CubicBezier runner converges cleanly to the finish line.
+    /// </summary>
+    [TestScenario("Full race endpoint convergence", Order = 2)]
+    public void FullRaceConvergence()
+    {
+        AddStep("Start synchronized easing race (200 ms)", startRace);
+
+        AddWaitTimeStep("Advance to race completion (220 ms)", race_duration_ms + 20.0);
 
         AddUntilStep("Wait until all runners finish", () =>
         {

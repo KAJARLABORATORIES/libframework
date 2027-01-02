@@ -25,10 +25,8 @@ public sealed partial class ButtonTestScene : ManualInputTestScene
     private int pillClicks;
     private int disabledClicks;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ButtonTestScene"/> class.
-    /// </summary>
-    public ButtonTestScene()
+    /// <inheritdoc />
+    protected override void SetUpSteps()
     {
         AddStep("Build Button state and styling showcase", () =>
         {
@@ -112,7 +110,14 @@ public sealed partial class ButtonTestScene : ManualInputTestScene
             layout.AddRange([statusLabel, row]);
             Add(layout);
         });
+    }
 
+    /// <summary>
+    /// Verifies pointer hover, press, click, focus acquisition, and interactive toggle/slider controls.
+    /// </summary>
+    [TestScenario("Pointer hover, press & click", Order = 1)]
+    public void PointerHoverAndClick()
+    {
         AddToggleStep("Enable primary button", enabled =>
         {
             primaryButton?.Enabled.Value = enabled;
@@ -136,17 +141,51 @@ public sealed partial class ButtonTestScene : ManualInputTestScene
             TestAssert.False(primaryButton.IsPressed);
         });
 
+        AddAssert("Primary button recorded click and acquired focus", () =>
+        {
+            TestAssert.NotNull(primaryButton);
+            TestAssert.Equal(1, primaryClicks);
+            TestAssert.True(primaryButton.HasFocus);
+        });
+    }
+
+    /// <summary>
+    /// Verifies keyboard activation via <see cref="Key.Enter"/> and <see cref="Key.Space"/> plus dynamic label updates.
+    /// </summary>
+    [TestScenario("Keyboard activation (Enter / Space)", Order = 2)]
+    public void KeyboardActivation()
+    {
+        AddStep("Focus primary button via click", () =>
+        {
+            TestAssert.NotNull(primaryButton);
+            Click(primaryButton);
+            TestAssert.True(primaryButton.HasFocus);
+        });
+
         AddStep("Activate focused primary button via Enter and Space, and update label text", () =>
         {
             TestAssert.NotNull(primaryButton);
-            TestAssert.True(primaryButton.HasFocus);
 
             TapKey(Key.Enter);
             TapKey(Key.Space);
             primaryButton.Text = "Updated Label";
         });
 
-        AddStep("Click pill button, verify focus, and attempt clicking disabled button", () =>
+        AddAssert("Keyboard activations and dynamic label update succeeded", () =>
+        {
+            TestAssert.NotNull(primaryButton);
+            TestAssert.Equal(3, primaryClicks);
+            TestAssert.Equal("Updated Label", primaryButton.Text);
+        });
+    }
+
+    /// <summary>
+    /// Verifies pill corner rounding, focus handoff, and disabled state input guarding.
+    /// </summary>
+    [TestScenario("Pill focus & disabled guard", Order = 3)]
+    public void PillAndDisabledGuard()
+    {
+        AddStep("Click pill button and attempt clicking disabled button", () =>
         {
             TestAssert.NotNull(pillButton);
             TestAssert.NotNull(disabledButton);
@@ -157,16 +196,13 @@ public sealed partial class ButtonTestScene : ManualInputTestScene
             Click(disabledButton);
         });
 
-        AddAssert("Button interactions, focus borders, pill radius, label updates, and disabled guard passed", () =>
+        AddAssert("Pill button focused with rounding and disabled button ignored input", () =>
         {
-            TestAssert.NotNull(primaryButton);
             TestAssert.NotNull(pillButton);
             TestAssert.NotNull(disabledButton);
 
-            TestAssert.Equal(3, primaryClicks);
             TestAssert.Equal(1, pillClicks);
             TestAssert.Equal(0, disabledClicks);
-            TestAssert.Equal("Updated Label", primaryButton.Text);
             TestAssert.True(pillButton.CornerRadius.HasRounding);
             TestAssert.False(disabledButton.HasFocus);
         });

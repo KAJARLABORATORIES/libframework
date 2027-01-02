@@ -86,6 +86,37 @@ public sealed partial class HeadlessTestRunnerTests
         Assert.True(recovered.Succeeded);
     }
 
+    [Fact]
+    public void ScenarioOverloadsRunEachScenarioIsolatedWithSetUpAndTearDownAndFormatFailureDiagnostics()
+    {
+        var descriptor = new TestSceneDescriptor(
+            "Calculator",
+            "Math",
+            static () => new MultiScenarioHeadlessScene(),
+            description: null,
+            scenarios:
+            [
+                new TestScenarioDescriptor("Add five", nameof(MultiScenarioHeadlessScene.AddFive), static s => ((MultiScenarioHeadlessScene)s).AddFive()),
+                new TestScenarioDescriptor("Failing check", nameof(MultiScenarioHeadlessScene.FailingCheck), static s => ((MultiScenarioHeadlessScene)s).FailingCheck()),
+            ]);
+
+        var passResult = HeadlessTestSceneRunner.Run(descriptor, descriptor.Scenarios[0]);
+        Assert.True(passResult.Succeeded);
+        Assert.Equal("Math/Calculator :: Add five", passResult.SceneName);
+        Assert.Equal(3, passResult.PassedSteps);
+        Assert.Equal(1, passResult.TearDownStepsPassed);
+
+        using var host = new HeadlessTestHost();
+        var hostPass = host.Run(descriptor, descriptor.Scenarios[0]);
+        Assert.True(hostPass.Succeeded);
+
+        var failResult = host.TryRun(descriptor, descriptor.Scenarios[1]);
+        Assert.False(failResult.Succeeded);
+        Assert.Equal("Math/Calculator :: Failing check", failResult.SceneName);
+        Assert.Equal(1, failResult.TearDownStepsPassed);
+        Assert.Contains("Math/Calculator :: Failing check", failResult.FormatDiagnosticMessage(), StringComparison.Ordinal);
+    }
+
     private static class TearDownTracker
     {
         public static bool Ran { get; set; }
@@ -178,6 +209,28 @@ public sealed partial class HeadlessTestRunnerTests
         protected override void Update()
         {
             throw new InvalidOperationException("unhandled update crash");
+        }
+    }
+
+    private sealed partial class MultiScenarioHeadlessScene : TestScene
+    {
+        private int value;
+
+        protected override void SetUpSteps()
+        {
+            AddStep("setup base value", () => value = 10);
+            AddTearDownStep("reset value", () => value = 0);
+        }
+
+        public void AddFive()
+        {
+            AddStep("add five", () => value += 5);
+            AddAssert("value is 15", () => TestAssert.Equal(15, value));
+        }
+
+        public void FailingCheck()
+        {
+            AddAssert("value is 999", () => TestAssert.Equal(999, value));
         }
     }
 

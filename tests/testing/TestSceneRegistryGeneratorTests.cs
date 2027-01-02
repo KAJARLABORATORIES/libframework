@@ -119,6 +119,126 @@ public sealed class TestSceneRegistryGeneratorTests
     }
 
     [Fact]
+    public void GeneratesTestScenarioDescriptorsWithOrderInheritanceAndOverrides()
+    {
+        const string source = """
+            using kajarlabs.Framework.Testing;
+
+            namespace DemoApp.Tests.UI
+            {
+                public abstract partial class BaseControlScene : TestScene
+                {
+                    [TestScenario("Shared Focus", Description = "Inherited focus check", Order = 5)]
+                    public virtual void SharedFocus()
+                    {
+                    }
+                }
+
+                [TestScene(Name = "Button", Group = "UI")]
+                public sealed partial class ButtonMultiScenarioScene : BaseControlScene
+                {
+                    [TestScenario("Second Case", Order = 2)]
+                    public void CaseB()
+                    {
+                    }
+
+                    [TestScenario(Order = 1)]
+                    public void CaseA()
+                    {
+                    }
+
+                    [TestScenario("Overridden Focus", Description = "Derived focus check", Order = 3)]
+                    public override void SharedFocus()
+                    {
+                    }
+                }
+            }
+
+            namespace DemoApp
+            {
+                [TestSceneRegistry]
+                public static partial class MultiScenarioRegistry
+                {
+                }
+            }
+            """;
+
+        var result = runGenerator(source);
+
+        Assert.Empty(result.GeneratorDiagnostics);
+        Assert.Empty(result.CompilationDiagnostics);
+
+        var (_, generatedText) = Assert.Single(result.GeneratedSources);
+        var caseAIndex = generatedText.IndexOf(
+            "new global::kajarlabs.Framework.Testing.TestScenarioDescriptor(\"CaseA\", \"CaseA\", static scene => ((global::DemoApp.Tests.UI.ButtonMultiScenarioScene)scene).CaseA(), null, 1)",
+            StringComparison.Ordinal);
+        var caseBIndex = generatedText.IndexOf(
+            "new global::kajarlabs.Framework.Testing.TestScenarioDescriptor(\"Second Case\", \"CaseB\", static scene => ((global::DemoApp.Tests.UI.ButtonMultiScenarioScene)scene).CaseB(), null, 2)",
+            StringComparison.Ordinal);
+        var focusIndex = generatedText.IndexOf(
+            "new global::kajarlabs.Framework.Testing.TestScenarioDescriptor(\"Overridden Focus\", \"SharedFocus\", static scene => ((global::DemoApp.Tests.UI.ButtonMultiScenarioScene)scene).SharedFocus(), \"Derived focus check\", 3)",
+            StringComparison.Ordinal);
+
+        Assert.True(caseAIndex >= 0);
+        Assert.True(caseBIndex > caseAIndex);
+        Assert.True(focusIndex > caseBIndex);
+        Assert.DoesNotContain("Shared Focus", generatedText);
+    }
+
+    [Fact]
+    public void ReportsKjts003WhenTestScenarioAttributeAppliedToInvalidMethods()
+    {
+        const string source = """
+            using kajarlabs.Framework.Testing;
+
+            namespace BadScenarios;
+
+            public sealed class NotAScene
+            {
+                [TestScenario]
+                public void OutsideScene()
+                {
+                }
+            }
+
+            public sealed partial class InvalidScenarioMethodsScene : TestScene
+            {
+                [TestScenario]
+                public static void StaticMethod()
+                {
+                }
+
+                [TestScenario]
+                public void GenericMethod<T>()
+                {
+                }
+
+                [TestScenario]
+                public void ParameterizedMethod(int count)
+                {
+                }
+
+                [TestScenario]
+                public int NonVoidMethod() => 42;
+
+                [TestScenario]
+                private void PrivateMethod()
+                {
+                }
+            }
+            """;
+
+        var result = runGenerator(source);
+
+        Assert.Equal(6, result.GeneratorDiagnostics.Length);
+        Assert.All(result.GeneratorDiagnostics, static d =>
+        {
+            Assert.Equal("KJTS003", d.Id);
+            Assert.Equal(DiagnosticSeverity.Error, d.Severity);
+        });
+    }
+
+    [Fact]
     public void EmitsNothingWhenNoTestSceneRegistryAttributeExists()
     {
         const string source = """

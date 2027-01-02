@@ -64,6 +64,14 @@ internal static class DiagnosticDescriptors
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor INVALID_TEST_SCENARIO_TARGET = new(
+        id: "KJTS003",
+        title: "Invalid [TestScenario] target",
+        messageFormat: "[TestScenario] cannot be applied to '{0}': {1}",
+        category: testing_category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     public static DiagnosticDescriptor GetDescriptor(DiagnosticRule rule)
     {
         return rule switch
@@ -75,6 +83,7 @@ internal static class DiagnosticDescriptors
             DiagnosticRule.UnsupportedContainingType => UNSUPPORTED_CONTAINING_TYPE,
             DiagnosticRule.InvalidTestSceneRegistryTarget => INVALID_TEST_SCENE_REGISTRY_TARGET,
             DiagnosticRule.InvalidTestSceneTarget => INVALID_TEST_SCENE_TARGET,
+            DiagnosticRule.InvalidTestScenarioTarget => INVALID_TEST_SCENARIO_TARGET,
             _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null),
         };
     }
@@ -89,4 +98,5 @@ internal enum DiagnosticRule : byte
     UnsupportedContainingType = 5,
     InvalidTestSceneRegistryTarget = 6,
     InvalidTestSceneTarget = 7,
+    InvalidTestScenarioTarget = 8,
 }

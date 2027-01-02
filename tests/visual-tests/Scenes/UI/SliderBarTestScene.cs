@@ -25,10 +25,8 @@ public sealed partial class SliderBarTestScene : ManualInputTestScene
     private SliderBar<float>? disabledSlider;
     private SpriteText? summaryText;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SliderBarTestScene"/> class.
-    /// </summary>
-    public SliderBarTestScene()
+    /// <inheritdoc />
+    protected override void SetUpSteps()
     {
         AddStep("Build horizontal, stepped int, vertical, and disabled SliderBars", () =>
         {
@@ -134,7 +132,14 @@ public sealed partial class SliderBarTestScene : ManualInputTestScene
             card.AddRange([leftColumn, verticalSlider]);
             Add(card);
         });
+    }
 
+    /// <summary>
+    /// Verifies pointer click-and-drag scrubbing on a continuous float slider.
+    /// </summary>
+    [TestScenario("Continuous float scrub", Order = 1)]
+    public void ContinuousFloatScrub()
+    {
         AddSliderStep("Volume", 0f, 1f, 0.5f, value => volumeSlider?.Value = value);
 
         AddStep("Click and drag volume slider across track", () =>
@@ -157,7 +162,14 @@ public sealed partial class SliderBarTestScene : ManualInputTestScene
             TestAssert.NotNull(volumeSlider);
             TestAssert.True(volumeSlider.Value > 0.72f && volumeSlider.Value < 0.88f);
         });
+    }
 
+    /// <summary>
+    /// Verifies precision stepping via keyboard navigation (<see cref="Key.Right"/>, <see cref="Key.Left"/>, <see cref="Key.Home"/>, <see cref="Key.End"/>).
+    /// </summary>
+    [TestScenario("Stepped integer keyboard navigation", Order = 2)]
+    public void SteppedIntegerKeyboardNavigation()
+    {
         AddStep("Focus stepped integer slider and navigate with Right, Left, End, and Home keys", () =>
         {
             TestAssert.NotNull(steppedSlider);
@@ -187,7 +199,14 @@ public sealed partial class SliderBarTestScene : ManualInputTestScene
             TestAssert.NotNull(steppedSlider);
             TestAssert.Equal(20, steppedSlider.Value);
         });
+    }
 
+    /// <summary>
+    /// Verifies vertical slider pointer seeking and disabled slider input rejection.
+    /// </summary>
+    [TestScenario("Vertical seek & disabled guard", Order = 3)]
+    public void VerticalAndDisabledGuard()
+    {
         AddStep("Click near top of vertical slider and attempt clicking disabled slider", () =>
         {
             TestAssert.NotNull(verticalSlider);

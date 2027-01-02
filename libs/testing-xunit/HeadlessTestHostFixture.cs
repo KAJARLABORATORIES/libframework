@@ -27,13 +27,23 @@ public sealed class HeadlessTestHostFixture : IDisposable
         => Host.Run(descriptor, options);
 
     /// <summary>
+    /// Executes the scene described by <paramref name="descriptor"/> and optional <paramref name="scenario"/>
+    /// on <see cref="Host"/> and throws <see cref="TestSceneFailureException"/> if the scene fails.
+    /// </summary>
+    public TestSceneRunResult Run(
+        TestSceneDescriptor descriptor,
+        TestScenarioDescriptor? scenario,
+        HeadlessTestOptions? options = null)
+        => Host.Run(descriptor, scenario, options);
+
+    /// <summary>
     /// Executes the scene wrapped by <paramref name="row"/> on <see cref="Host"/>
     /// and throws <see cref="TestSceneFailureException"/> if the scene fails.
     /// </summary>
     public TestSceneRunResult Run(TestSceneTheoryRow row, HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return Host.Run(row.Descriptor, options);
+        return Host.Run(row.Descriptor, row.Scenario, options);
     }
 
     /// <summary>
@@ -58,13 +68,23 @@ public sealed class HeadlessTestHostFixture : IDisposable
         => Host.TryRun(descriptor, options);
 
     /// <summary>
+    /// Executes the scene described by <paramref name="descriptor"/> and optional <paramref name="scenario"/>
+    /// on <see cref="Host"/> and returns its structured result.
+    /// </summary>
+    public TestSceneRunResult TryRun(
+        TestSceneDescriptor descriptor,
+        TestScenarioDescriptor? scenario,
+        HeadlessTestOptions? options = null)
+        => Host.TryRun(descriptor, scenario, options);
+
+    /// <summary>
     /// Executes the scene wrapped by <paramref name="row"/> on <see cref="Host"/>
     /// and returns its structured result.
     /// </summary>
     public TestSceneRunResult TryRun(TestSceneTheoryRow row, HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return Host.TryRun(row.Descriptor, options);
+        return Host.TryRun(row.Descriptor, row.Scenario, options);
     }
 
     /// <summary>

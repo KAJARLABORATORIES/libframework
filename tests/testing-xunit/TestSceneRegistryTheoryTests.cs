@@ -34,6 +34,16 @@ public sealed class TestSceneRegistryTheoryTests : TestSceneTestBase
         Assert.Equal("Layout/Centered Box", theoryRow.ToString());
         Assert.Equal("Layout", theoryRow.Group);
         Assert.Equal("Centered Box", theoryRow.Name);
+        Assert.Null(theoryRow.Scenario);
+
+        var multiAll = TestSceneTheoryData.FromRegistry(registry, "Counter Scenarios");
+        Assert.Equal(2, multiAll.Count);
+
+        var multiSingle = TestSceneTheoryData.FromRegistry(registry, "Double value");
+        var scenarioRow = Assert.IsType<TestSceneTheoryRow>(Assert.Single(multiSingle).Data);
+        Assert.Equal("Logic/Counter Scenarios :: Double value", scenarioRow.ToString());
+        Assert.Equal("Double value", scenarioRow.ScenarioName);
+        Assert.NotNull(scenarioRow.Scenario);
     }
 }
 
@@ -82,5 +92,30 @@ internal sealed partial class SampleHoverInputVisualScene : ManualInputTestScene
     private sealed class HoverBox : Box
     {
         public override bool HandlePositionalInput => true;
+    }
+}
+
+[TestScene(Name = "Counter Scenarios", Group = "Logic")]
+internal sealed partial class SampleMultiScenarioVisualScene : TestScene
+{
+    private int count;
+
+    protected override void SetUpSteps()
+    {
+        AddStep("set base count", () => count = 4);
+    }
+
+    [TestScenario("Increment value", Order = 1)]
+    public void IncrementValue()
+    {
+        AddStep("increment", () => count++);
+        AddAssert("count is 5", () => TestAssert.Equal(5, count));
+    }
+
+    [TestScenario("Double value", Order = 2)]
+    public void DoubleValue()
+    {
+        AddStep("double", () => count *= 2);
+        AddAssert("count is 8", () => TestAssert.Equal(8, count));
     }
 }
