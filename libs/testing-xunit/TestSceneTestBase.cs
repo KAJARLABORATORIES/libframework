@@ -52,9 +52,19 @@ public abstract class TestSceneTestBase
     /// and throws <see cref="TestSceneFailureException"/> on failure.
     /// </summary>
     protected TestSceneRunResult RunTestScene(TestSceneDescriptor descriptor, HeadlessTestOptions? options = null)
+        => RunTestScene(descriptor, scenario: null, options);
+
+    /// <summary>
+    /// Executes the scene described by <paramref name="descriptor"/> and optional <paramref name="scenario"/>
+    /// headlessly and throws <see cref="TestSceneFailureException"/> on failure.
+    /// </summary>
+    protected TestSceneRunResult RunTestScene(
+        TestSceneDescriptor descriptor,
+        TestScenarioDescriptor? scenario,
+        HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        return executeCore(descriptor.Factory, descriptor.FullName, options, throwOnFailure: true);
+        return executeCore(() => descriptor.CreateScene(scenario), descriptor.FormatDisplayName(scenario), options, throwOnFailure: true);
     }
 
     /// <summary>
@@ -64,7 +74,7 @@ public abstract class TestSceneTestBase
     protected TestSceneRunResult RunTestScene(TestSceneTheoryRow row, HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return executeCore(row.Descriptor.Factory, row.Descriptor.FullName, options, throwOnFailure: true);
+        return RunTestScene(row.Descriptor, row.Scenario, options);
     }
 
     /// <summary>
@@ -89,9 +99,19 @@ public abstract class TestSceneTestBase
     /// and returns its structured result without throwing on scene failure.
     /// </summary>
     protected TestSceneRunResult TryRunTestScene(TestSceneDescriptor descriptor, HeadlessTestOptions? options = null)
+        => TryRunTestScene(descriptor, scenario: null, options);
+
+    /// <summary>
+    /// Executes the scene described by <paramref name="descriptor"/> and optional <paramref name="scenario"/>
+    /// headlessly and returns its structured result without throwing on scene failure.
+    /// </summary>
+    protected TestSceneRunResult TryRunTestScene(
+        TestSceneDescriptor descriptor,
+        TestScenarioDescriptor? scenario,
+        HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        return executeCore(descriptor.Factory, descriptor.FullName, options, throwOnFailure: false);
+        return executeCore(() => descriptor.CreateScene(scenario), descriptor.FormatDisplayName(scenario), options, throwOnFailure: false);
     }
 
     /// <summary>
@@ -101,7 +121,7 @@ public abstract class TestSceneTestBase
     protected TestSceneRunResult TryRunTestScene(TestSceneTheoryRow row, HeadlessTestOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return executeCore(row.Descriptor.Factory, row.Descriptor.FullName, options, throwOnFailure: false);
+        return TryRunTestScene(row.Descriptor, row.Scenario, options);
     }
 
     /// <summary>
