@@ -30,6 +30,28 @@ internal static class TestingFrameworkChecks
         if (!manualResult.Succeeded)
             throw new InvalidOperationException("Phase 10 HeadlessTestSceneRunner(TestSceneDescriptor) failed for ManualInputTestScene under NativeAOT.");
 
+        var scenarioFiltered = new List<TestSceneDescriptor>();
+        phase10Registry.Filter("Second Scenario", scenarioFiltered);
+
+        if (scenarioFiltered.Count != 1 || scenarioFiltered[0].Scenarios.Count != 2)
+            throw new InvalidOperationException("Phase 10 [TestScenario] compile-time discovery or filtering failed under NativeAOT.");
+
+        var multiScenarioDescriptor = scenarioFiltered[0];
+
+        if (multiScenarioDescriptor.Scenarios[0].Name != "First Scenario"
+            || multiScenarioDescriptor.Scenarios[1].Name != "Second Scenario")
+        {
+            throw new InvalidOperationException("Phase 10 [TestScenario] ordering failed under NativeAOT.");
+        }
+
+        for (var i = 0; i < multiScenarioDescriptor.Scenarios.Count; i++)
+        {
+            var scenarioResult = HeadlessTestSceneRunner.Run(multiScenarioDescriptor, multiScenarioDescriptor.Scenarios[i]);
+
+            if (!scenarioResult.Succeeded)
+                throw new InvalidOperationException($"Phase 10 [TestScenario] '{multiScenarioDescriptor.Scenarios[i].Name}' failed under NativeAOT.");
+        }
+
         // Exercise interactive ToggleTestStep / SliderTestStep value propagation via TestScene registration.
         using var controlScene = new Phase10AotStepShowcaseScene();
         ToggleTestStep? toggleStep = null;
@@ -189,6 +211,31 @@ internal sealed partial class Phase10AotManualInputScene : ManualInputTestScene
             Clicks++;
             return true;
         }
+    }
+}
+
+[TestScene(Name = "AOT Multi Scenario", Group = "Phase10")]
+internal sealed partial class Phase10AotMultiScenarioScene : TestScene
+{
+    private int counter;
+
+    protected override void SetUpSteps()
+    {
+        AddStep("initialize counter", () => counter = 10);
+    }
+
+    [TestScenario("Second Scenario", Order = 2)]
+    public void SecondScenario()
+    {
+        AddStep("multiply counter", () => counter *= 2);
+        AddAssert("counter is 20", () => TestAssert.Equal(20, counter));
+    }
+
+    [TestScenario("First Scenario", Order = 1)]
+    public void FirstScenario()
+    {
+        AddStep("increment counter", () => counter += 5);
+        AddAssert("counter is 15", () => TestAssert.Equal(15, counter));
     }
 }
 

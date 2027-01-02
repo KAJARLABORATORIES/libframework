@@ -26,5 +26,8 @@ public sealed class SharedVisualScenesTests : TestSceneTestBase
     {
         var registry = VisualTestScenesRegistry.CreateRegistry();
         Assert.Equal(22, registry.Scenes.Count);
+
+        var rows = AllSharedVisualScenes();
+        Assert.Equal(27, rows.Count);
     }
 }
