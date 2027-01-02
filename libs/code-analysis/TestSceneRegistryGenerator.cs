@@ -12,6 +12,7 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
 {
     private const string test_scene_metadata_name = "kajarlabs.Framework.Testing.TestScene";
     private const string test_scene_attribute_metadata_name = "kajarlabs.Framework.Testing.TestSceneAttribute";
+    private const string test_scenario_attribute_metadata_name = "kajarlabs.Framework.Testing.TestScenarioAttribute";
     private const string registry_attribute_metadata_name = "kajarlabs.Framework.Testing.TestSceneRegistryAttribute";
 
     private static readonly SymbolDisplayFormat fully_qualified_format = new(
@@ -37,6 +38,13 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
             .Where(static item => item.HasValue)
             .Select(static (item, _) => item!.Value);
 
+        var explicitScenarioDiagnostics = context.SyntaxProvider.ForAttributeWithMetadataName(
+            test_scenario_attribute_metadata_name,
+            predicate: static (node, _) => node is MethodDeclarationSyntax,
+            transform: static (ctx, ct) => validateExplicitTestScenarioAttribute(ctx, ct))
+            .Where(static item => item.HasValue)
+            .Select(static (item, _) => item!.Value);
+
         var discoveredScenes = context.SyntaxProvider.CreateSyntaxProvider(
             predicate: static (node, _) => node is ClassDeclarationSyntax { BaseList: not null },
             transform: static (ctx, ct) => extractDiscoveredScene(ctx, ct))
@@ -45,11 +53,12 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
 
         var combined = registries.Collect()
             .Combine(discoveredScenes.Collect())
-            .Combine(explicitSceneDiagnostics.Collect());
+            .Combine(explicitSceneDiagnostics.Collect())
+            .Combine(explicitScenarioDiagnostics.Collect());
 
         context.RegisterSourceOutput(combined, static (spc, tuple) =>
         {
-            emitAll(spc, tuple.Left.Left, tuple.Left.Right, tuple.Right);
+            emitAll(spc, tuple.Left.Left.Left, tuple.Left.Left.Right, tuple.Left.Right, tuple.Right);
         });
     }
 
@@ -155,6 +164,49 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
         return null;
     }
 
+    private static DiagnosticData? validateExplicitTestScenarioAttribute(
+        GeneratorAttributeSyntaxContext context,
+        CancellationToken cancellationToken)
+    {
+        if (context.TargetSymbol is not IMethodSymbol methodSymbol)
+            return null;
+
+        var compilation = context.SemanticModel.Compilation;
+        var testSceneType = compilation.GetTypeByMetadataName(test_scene_metadata_name);
+
+        if (testSceneType is null)
+            return null;
+
+        var attrLocation = context.Attributes.Length > 0
+            ? context.Attributes[0].ApplicationSyntaxReference?.GetSyntax(cancellationToken).GetLocation()
+            : null;
+        var location = attrLocation ?? getMethodIdentifierLocation(methodSymbol, cancellationToken);
+
+        var containingType = methodSymbol.ContainingType;
+        if (containingType is null || containingType.TypeKind != TypeKind.Class || !derivesFrom(containingType, testSceneType))
+            return DiagnosticData.Create(DiagnosticRule.InvalidTestScenarioTarget, location, methodSymbol.Name, "containing type must derive from TestScene");
+
+        if (methodSymbol.IsStatic)
+            return DiagnosticData.Create(DiagnosticRule.InvalidTestScenarioTarget, location, methodSymbol.Name, "method must not be static");
+
+        if (methodSymbol.MethodKind != MethodKind.Ordinary)
+            return DiagnosticData.Create(DiagnosticRule.InvalidTestScenarioTarget, location, methodSymbol.Name, "target must be an ordinary method");
+
+        if (methodSymbol.IsGenericMethod)
+            return DiagnosticData.Create(DiagnosticRule.InvalidTestScenarioTarget, location, methodSymbol.Name, "method must not be generic");
+
+        if (methodSymbol.Parameters.Length != 0)
+            return DiagnosticData.Create(DiagnosticRule.InvalidTestScenarioTarget, location, methodSymbol.Name, "method must take no parameters");
+
+        if (!methodSymbol.ReturnsVoid)
+            return DiagnosticData.Create(DiagnosticRule.InvalidTestScenarioTarget, location, methodSymbol.Name, "method must return void");
+
+        if (methodSymbol.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
+            return DiagnosticData.Create(DiagnosticRule.InvalidTestScenarioTarget, location, methodSymbol.Name, "method must be public or internal");
+
+        return null;
+    }
+
     private static DiscoveredSceneModel? extractDiscoveredScene(
         GeneratorSyntaxContext context,
         CancellationToken cancellationToken)
@@ -219,23 +271,171 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
         var name = string.IsNullOrWhiteSpace(explicitName) ? typeSymbol.Name : explicitName!;
         var group = explicitGroup ?? inferGroupFromNamespace(typeSymbol.ContainingNamespace);
         var description = string.IsNullOrWhiteSpace(explicitDescription) ? null : explicitDescription;
+        var scenarios = extractScenarios(typeSymbol, testSceneType, compilation.GetTypeByMetadataName(test_scenario_attribute_metadata_name));
 
         return new DiscoveredSceneModel(
             fullyQualifiedTypeName: typeSymbol.ToDisplayString(fully_qualified_format),
             name: name,
             group: group,
-            description: description);
+            description: description,
+            scenarios: scenarios);
+    }
+
+    private static EquatableArray<DiscoveredScenarioModel> extractScenarios(
+        INamedTypeSymbol sceneType,
+        INamedTypeSymbol testSceneType,
+        INamedTypeSymbol? scenarioAttrType)
+    {
+        if (scenarioAttrType is null)
+            return EquatableArray<DiscoveredScenarioModel>.EMPTY;
+
+        var hierarchy = new List<INamedTypeSymbol>();
+
+        for (var current = sceneType; current is not null && !SymbolEqualityComparer.Default.Equals(current, testSceneType); current = current.BaseType)
+            hierarchy.Add(current);
+
+        hierarchy.Reverse();
+
+        var discovered = new List<(int DeclarationIndex, DiscoveredScenarioModel Model)>();
+        var indexByMethod = new Dictionary<IMethodSymbol, int>(SymbolEqualityComparer.Default);
+
+        for (var h = 0; h < hierarchy.Count; h++)
+        {
+            var members = hierarchy[h].GetMembers();
+
+            for (var m = 0; m < members.Length; m++)
+            {
+                if (members[m] is not IMethodSymbol method)
+                    continue;
+
+                if (method.IsStatic
+                    || method.MethodKind != MethodKind.Ordinary
+                    || method.IsGenericMethod
+                    || method.Parameters.Length != 0
+                    || !method.ReturnsVoid
+                    || method.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal))
+                {
+                    continue;
+                }
+
+                var attr = findScenarioAttribute(method, scenarioAttrType);
+                if (attr is null)
+                    continue;
+
+                var rootMethod = getBaseDefinition(method);
+                var model = buildScenarioModel(method, attr);
+
+                if (indexByMethod.TryGetValue(rootMethod, out var existingIndex))
+                {
+                    discovered[existingIndex] = (discovered[existingIndex].DeclarationIndex, model);
+                }
+                else
+                {
+                    var declIndex = discovered.Count;
+                    indexByMethod[rootMethod] = declIndex;
+                    discovered.Add((declIndex, model));
+                }
+            }
+        }
+
+        if (discovered.Count == 0)
+            return EquatableArray<DiscoveredScenarioModel>.EMPTY;
+
+        discovered.Sort(static (a, b) =>
+        {
+            var orderCmp = a.Model.Order.CompareTo(b.Model.Order);
+            if (orderCmp != 0)
+                return orderCmp;
+
+            return a.DeclarationIndex.CompareTo(b.DeclarationIndex);
+        });
+
+        var builder = ImmutableArray.CreateBuilder<DiscoveredScenarioModel>(discovered.Count);
+
+        for (var i = 0; i < discovered.Count; i++)
+            builder.Add(discovered[i].Model);
+
+        return new EquatableArray<DiscoveredScenarioModel>(builder.MoveToImmutable());
+    }
+
+    private static AttributeData? findScenarioAttribute(IMethodSymbol method, INamedTypeSymbol scenarioAttrType)
+    {
+        for (var current = method; current is not null; current = current.OverriddenMethod)
+        {
+            var attributes = current.GetAttributes();
+
+            for (var i = 0; i < attributes.Length; i++)
+            {
+                if (SymbolEqualityComparer.Default.Equals(attributes[i].AttributeClass, scenarioAttrType))
+                    return attributes[i];
+            }
+        }
+
+        return null;
+    }
+
+    private static IMethodSymbol getBaseDefinition(IMethodSymbol method)
+    {
+        var current = method;
+
+        while (current.OverriddenMethod is { } overridden)
+            current = overridden;
+
+        return current;
+    }
+
+    private static DiscoveredScenarioModel buildScenarioModel(IMethodSymbol method, AttributeData attr)
+    {
+        string? explicitName = null;
+        string? explicitDescription = null;
+        var order = 0;
+
+        if (attr.ConstructorArguments.Length > 0 && attr.ConstructorArguments[0].Value is string ctorName)
+            explicitName = ctorName;
+
+        foreach (var named in attr.NamedArguments)
+        {
+            switch (named.Key)
+            {
+                case "Name":
+                    explicitName = named.Value.Value as string;
+                    break;
+                case "Description":
+                    explicitDescription = named.Value.Value as string;
+                    break;
+                case "Order":
+                    if (named.Value.Value is int orderVal)
+                        order = orderVal;
+                    break;
+            }
+        }
+
+        var resolvedName = string.IsNullOrWhiteSpace(explicitName) ? method.Name : explicitName!;
+        var resolvedDescription = string.IsNullOrWhiteSpace(explicitDescription) ? null : explicitDescription;
+
+        return new DiscoveredScenarioModel(
+            name: resolvedName,
+            methodName: method.Name,
+            description: resolvedDescription,
+            order: order);
     }
 
     private static void emitAll(
         SourceProductionContext spc,
         ImmutableArray<RegistryTargetModel> registries,
         ImmutableArray<DiscoveredSceneModel> discoveredScenes,
-        ImmutableArray<DiagnosticData> explicitDiagnostics)
+        ImmutableArray<DiagnosticData> explicitSceneDiagnostics,
+        ImmutableArray<DiagnosticData> explicitScenarioDiagnostics)
     {
-        if (!explicitDiagnostics.IsDefaultOrEmpty)
+        if (!explicitSceneDiagnostics.IsDefaultOrEmpty)
         {
-            foreach (var diag in explicitDiagnostics)
+            foreach (var diag in explicitSceneDiagnostics)
+                spc.ReportDiagnostic(diag.ToDiagnostic());
+        }
+
+        if (!explicitScenarioDiagnostics.IsDefaultOrEmpty)
+        {
+            foreach (var diag in explicitScenarioDiagnostics)
                 spc.ReportDiagnostic(diag.ToDiagnostic());
         }
 
@@ -359,7 +559,44 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
             sb.Append(scene.FullyQualifiedTypeName);
             sb.Append("(), ");
             sb.Append(scene.Description is not null ? SymbolDisplay.FormatLiteral(scene.Description, quote: true) : "null");
-            sb.AppendLine("));");
+
+            if (scene.Scenarios.Count == 0)
+            {
+                sb.AppendLine("));");
+            }
+            else
+            {
+                sb.AppendLine(",");
+                indent++;
+                appendIndent(sb, indent);
+                sb.AppendLine("new global::kajarlabs.Framework.Testing.TestScenarioDescriptor[]");
+                appendIndent(sb, indent);
+                sb.AppendLine("{");
+                indent++;
+
+                foreach (var scenario in scene.Scenarios)
+                {
+                    appendIndent(sb, indent);
+                    sb.Append("new global::kajarlabs.Framework.Testing.TestScenarioDescriptor(");
+                    sb.Append(SymbolDisplay.FormatLiteral(scenario.Name, quote: true));
+                    sb.Append(", ");
+                    sb.Append(SymbolDisplay.FormatLiteral(scenario.MethodName, quote: true));
+                    sb.Append(", static scene => ((");
+                    sb.Append(scene.FullyQualifiedTypeName);
+                    sb.Append(")scene).");
+                    sb.Append(escapeIdentifier(scenario.MethodName));
+                    sb.Append("(), ");
+                    sb.Append(scenario.Description is not null ? SymbolDisplay.FormatLiteral(scenario.Description, quote: true) : "null");
+                    sb.Append(", ");
+                    sb.Append(scenario.Order.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    sb.AppendLine("),");
+                }
+
+                indent--;
+                appendIndent(sb, indent);
+                sb.AppendLine("}));");
+                indent--;
+            }
         }
 
         indent--;
@@ -491,6 +728,22 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
         return typeSymbol.Locations.Length > 0 ? typeSymbol.Locations[0] : null;
     }
 
+    private static Location? getMethodIdentifierLocation(IMethodSymbol methodSymbol, CancellationToken cancellationToken)
+    {
+        foreach (var syntaxRef in methodSymbol.DeclaringSyntaxReferences)
+        {
+            if (syntaxRef.GetSyntax(cancellationToken) is MethodDeclarationSyntax methodDecl)
+                return methodDecl.Identifier.GetLocation();
+        }
+
+        return methodSymbol.Locations.Length > 0 ? methodSymbol.Locations[0] : null;
+    }
+
+    private static string escapeIdentifier(string identifier)
+        => SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None
+            ? "@" + identifier
+            : identifier;
+
     private static void appendIndent(StringBuilder sb, int indent)
     {
         for (var i = 0; i < indent; i++)
@@ -595,18 +848,64 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
         }
     }
 
+    private readonly struct DiscoveredScenarioModel : IEquatable<DiscoveredScenarioModel>
+    {
+        public DiscoveredScenarioModel(
+            string name,
+            string methodName,
+            string? description,
+            int order)
+        {
+            Name = name;
+            MethodName = methodName;
+            Description = description;
+            Order = order;
+        }
+
+        public string Name { get; }
+
+        public string MethodName { get; }
+
+        public string? Description { get; }
+
+        public int Order { get; }
+
+        public bool Equals(DiscoveredScenarioModel other)
+            => string.Equals(Name, other.Name, StringComparison.Ordinal)
+               && string.Equals(MethodName, other.MethodName, StringComparison.Ordinal)
+               && string.Equals(Description, other.Description, StringComparison.Ordinal)
+               && Order == other.Order;
+
+        public override bool Equals(object? obj) => obj is DiscoveredScenarioModel other && Equals(other);
+
+        public override int GetHashCode()
+        {
+            unchecked
+            {
+                var hash = 17;
+                hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(Name);
+                hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(MethodName);
+                hash = (hash * 31) + (Description is not null ? StringComparer.Ordinal.GetHashCode(Description) : 0);
+                hash = (hash * 31) + Order.GetHashCode();
+                return hash;
+            }
+        }
+    }
+
     private readonly struct DiscoveredSceneModel : IEquatable<DiscoveredSceneModel>
     {
         public DiscoveredSceneModel(
             string fullyQualifiedTypeName,
             string name,
             string group,
-            string? description)
+            string? description,
+            EquatableArray<DiscoveredScenarioModel> scenarios)
         {
             FullyQualifiedTypeName = fullyQualifiedTypeName;
             Name = name;
             Group = group;
             Description = description;
+            Scenarios = scenarios;
         }
 
         public string FullyQualifiedTypeName { get; }
@@ -617,11 +916,14 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
 
         public string? Description { get; }
 
+        public EquatableArray<DiscoveredScenarioModel> Scenarios { get; }
+
         public bool Equals(DiscoveredSceneModel other)
             => string.Equals(FullyQualifiedTypeName, other.FullyQualifiedTypeName, StringComparison.Ordinal)
                && string.Equals(Name, other.Name, StringComparison.Ordinal)
                && string.Equals(Group, other.Group, StringComparison.Ordinal)
-               && string.Equals(Description, other.Description, StringComparison.Ordinal);
+               && string.Equals(Description, other.Description, StringComparison.Ordinal)
+               && Scenarios.Equals(other.Scenarios);
 
         public override bool Equals(object? obj) => obj is DiscoveredSceneModel other && Equals(other);
 
@@ -634,6 +936,7 @@ public sealed class TestSceneRegistryGenerator : IIncrementalGenerator
                 hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(Name);
                 hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(Group);
                 hash = (hash * 31) + (Description is not null ? StringComparer.Ordinal.GetHashCode(Description) : 0);
+                hash = (hash * 31) + Scenarios.GetHashCode();
                 return hash;
             }
         }
